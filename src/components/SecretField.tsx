@@ -1,5 +1,5 @@
 'use client'
-import { Button, FieldDescription, FieldLabel, useField } from '@payloadcms/ui'
+import { Button, FieldDescription, FieldLabel, useDocumentInfo, useField } from '@payloadcms/ui'
 import type { TextFieldClientComponent } from 'payload'
 import type { ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -10,30 +10,31 @@ import styles from './SecretField.module.css'
 
 export const SecretField: TextFieldClientComponent = ({ field, path, readOnly }): ReactElement => {
   const { initialValue, setValue, value } = useField<null | string>({ path })
-  const [isReplacing, setIsReplacing] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const { savedDocumentData } = useDocumentInfo()
   const [lastInitialValue, setLastInitialValue] = useState(initialValue)
+  const [lastSavedDocumentData, setLastSavedDocumentData] = useState(savedDocumentData)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const wasSet = initialValue === SECRET_MASK
-  const isClearPending = !isReplacing && wasSet && value === null
+  const isRemovalPending = !isEditing && wasSet && value === null
   const inputId = `field-${path.replace(/\./g, '__')}`
 
-  if (initialValue !== lastInitialValue) {
+  // Payload replaces savedDocumentData with the saved document after every save, even when this
+  // field's value did not change.
+  if (initialValue !== lastInitialValue || savedDocumentData !== lastSavedDocumentData) {
     setLastInitialValue(initialValue)
-    setIsReplacing(false)
-    setDraft('')
-  } else if (isReplacing && draft !== '' && value === SECRET_MASK) {
-    // A save resets the form value to the mask while the typed draft is still open.
-    setIsReplacing(false)
+    setLastSavedDocumentData(savedDocumentData)
+    setIsEditing(false)
     setDraft('')
   }
 
   useEffect(() => {
-    if (isReplacing) {
+    if (isEditing) {
       inputRef.current?.focus()
     }
-  }, [isReplacing])
+  }, [isEditing])
 
   const resetValueToInitial = (): void => {
     const initial = wasSet ? SECRET_MASK : null
@@ -43,14 +44,14 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   }
 
   const restoreInitial = (): void => {
-    setIsReplacing(false)
+    setIsEditing(false)
     setDraft('')
     resetValueToInitial()
   }
 
-  const startReplacing = (): void => {
+  const startEditing = (): void => {
     setDraft('')
-    setIsReplacing(true)
+    setIsEditing(true)
   }
 
   const changeDraft = (nextDraft: string): void => {
@@ -63,12 +64,12 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   }
 
   const removeValue = (): void => {
-    setIsReplacing(false)
+    setIsEditing(false)
     setDraft('')
     setValue(null)
   }
 
-  const statusText = isClearPending ? 'Will be removed on save' : wasSet ? 'Set' : 'Not set'
+  const statusText = isRemovalPending ? 'Will be removed on save' : wasSet ? 'Set' : 'Not set'
 
   return (
     <div className={styles.wrapper}>
@@ -76,23 +77,23 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
       <div className={styles.row}>
         <output
           aria-live="polite"
-          className={`${styles.status} ${isClearPending ? styles.statusPending : wasSet ? styles.statusSet : ''}`}
-          id={isReplacing ? undefined : inputId}
+          className={`${styles.status} ${isRemovalPending ? styles.statusPending : wasSet ? styles.statusSet : ''}`}
+          id={isEditing ? undefined : inputId}
         >
-          {wasSet && !isClearPending ? <span aria-hidden="true">✓</span> : null}
+          {wasSet && !isRemovalPending ? <span aria-hidden="true">✓</span> : null}
           {statusText}
         </output>
-        {readOnly || isReplacing ? null : isClearPending ? (
+        {readOnly || isEditing ? null : isRemovalPending ? (
           <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
             Undo
           </Button>
         ) : (
-          <Button buttonStyle="secondary" onClick={startReplacing} size="medium" type="button">
+          <Button buttonStyle="secondary" onClick={startEditing} size="medium" type="button">
             Edit
           </Button>
         )}
       </div>
-      {isReplacing ? (
+      {isEditing ? (
         <div className={`${styles.row} ${styles.editor}`}>
           <input
             autoComplete="new-password"

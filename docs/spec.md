@@ -71,7 +71,7 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 - `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those keys as `string`.
 - `getIntegration(payload, slug)` untyped helper, exported for code that cannot import the declaration.
 - No environment-variable fallback.
-- `disabled: true`: the global, fields, hooks and import-map entry stay registered (so secrets are still encrypted on save); `get` and `require` throw.
+- `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
 
 ## 4. Errors
 Config (thrown at startup):

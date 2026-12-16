@@ -23,7 +23,7 @@ export type IntegrationManagerOptions = {
   cacheSeconds?: number
   /**
    * Turns the plugin's behaviour off: `get` and `require` throw. The global, its fields, hooks and
-   * admin components stay registered, so secrets are still encrypted on save and the database
+   * admin components stay registered, so values are still encrypted on save and the database
    * schema and the import map do not change. Default: `false`.
    */
   disabled?: boolean
