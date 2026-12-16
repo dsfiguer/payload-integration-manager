@@ -1,7 +1,7 @@
 import { APIError, type Config, type Field, type GlobalConfig, type Tab } from 'payload'
 
 import { PACKAGE_NAME, SECRET_FIELD_COMPONENT_PATH, SECRET_MASK } from './constants.js'
-import { encryptSecret } from './crypto.js'
+import { encryptSecret, secretLocation } from './crypto.js'
 import {
   optionError,
   resolveOptions,
@@ -11,7 +11,6 @@ import {
 import {
   clearCache,
   isManagerState,
-  MULTIPLE_REGISTRATION_MESSAGE,
   stateKey,
   type ManagerState,
 } from './runtime.js'
@@ -119,7 +118,7 @@ const buildTabs = (options: ResolvedIntegrationManagerOptions): Tab[] =>
     ...(integration.description === undefined ? {} : { description: integration.description }),
     fields: Object.entries(integration.fields).map(([fieldName, field]) =>
       field.type === 'secret'
-        ? secretField(`${options.slug}.${slug}.${fieldName}`, fieldName, field)
+        ? secretField(secretLocation(options.slug, slug, fieldName), fieldName, field)
         : plainField(fieldName, field),
     ),
     label: integration.label ?? slug,
@@ -157,7 +156,7 @@ export const integrationManager =
     const options = resolveOptions(input)
 
     if (config.globals?.some((global) => isManagerState(global.custom?.[stateKey]))) {
-      throw new Error(`[${PACKAGE_NAME}] ${MULTIPLE_REGISTRATION_MESSAGE}`)
+      throw optionError('integrationManager', 'registered more than once', 'Add it to plugins once.')
     }
 
     if (config.globals?.some(({ slug }) => slug === options.slug)) {

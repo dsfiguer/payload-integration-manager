@@ -66,6 +66,7 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 ## 3. Behaviour
 - Adds one global (`slug`) in `adminGroup`, with a tab per integration, in declaration order. Versions and drafts off.
 - `secret` fields: one text column holding ciphertext `v1:<keyId>:<iv>:<tag>:<data>` (AES-256-GCM, random 12-byte IV, 16-byte tag; key from `PAYLOAD_SECRET` via HKDF-SHA256 with info `payload-integration-manager:v1`; `<globalSlug>.<integration>.<field>` is authenticated as AAD, so a value copied to another field does not decrypt). Not localized.
+  - Renaming the `slug` option, an integration key or a field name changes the authenticated location, so stored secrets stop decrypting and must be entered again.
   - Read through REST, GraphQL, Local API or admin: returns `'••••••••'` when set, `null` when not. Never plaintext, never ciphertext.
   - Write: the mask or `undefined` keeps the stored value; `null` or `''` clears it; any other string is encrypted.
   - Admin uses the `SecretField` client component: shows Set or Not set, with Replace (password input), Clear and Cancel. The value never goes to the browser.
@@ -98,6 +99,7 @@ Config (thrown at startup):
 Runtime:
 - `[@dsfiguer/payload-integration-manager] get: unknown integration "<slug>". Declared: <list>.`
 - `[@dsfiguer/payload-integration-manager] <slug>.<field>: cannot decrypt. PAYLOAD_SECRET has changed since it was saved. Enter the value again on the <label> page.`
+- `[@dsfiguer/payload-integration-manager] <slug>.<field>: cannot decrypt. The stored value was changed or moved, for example by renaming the slug option. Enter the value again on the <label> page.` (the key id matches but authentication fails)
 - `[@dsfiguer/payload-integration-manager] <slug>: missing required <field list>. Fill them in on the <label> page.`
 - `[@dsfiguer/payload-integration-manager] get: the plugin is disabled.`
 - `[@dsfiguer/payload-integration-manager] integrationManager: registered more than once. Add it to plugins once.` (also thrown by `get` if two marked globals reach runtime)

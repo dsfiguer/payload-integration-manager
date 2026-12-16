@@ -35,7 +35,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     }
   }, [isReplacing])
 
-  const setInitialValueIfChanged = (): void => {
+  const resetValueToInitial = (): void => {
     const initial = wasSet ? SECRET_MASK : null
     if ((value ?? null) !== initial) {
       setValue(initial)
@@ -45,7 +45,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   const restoreInitial = (): void => {
     setIsReplacing(false)
     setDraft('')
-    setInitialValueIfChanged()
+    resetValueToInitial()
   }
 
   const startReplacing = (): void => {
@@ -56,7 +56,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   const changeDraft = (nextDraft: string): void => {
     setDraft(nextDraft)
     if (nextDraft === '') {
-      setInitialValueIfChanged()
+      resetValueToInitial()
     } else {
       setValue(nextDraft)
     }

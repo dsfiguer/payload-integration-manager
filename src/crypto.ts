@@ -21,6 +21,13 @@ const deriveKey = (payloadSecret: string): DerivedKey => {
   return derived
 }
 
+export const secretLocation = (globalSlug: string, integration: string, field: string): string =>
+  `${globalSlug}.${integration}.${field}`
+
+export type DecryptResult =
+  | { ok: false; reason: 'integrity' | 'key' }
+  | { ok: true; plaintext: string }
+
 /** `location` is `<globalSlug>.<integration>.<field>`; it is authenticated, so a value cannot be moved to another field. */
 export const encryptSecret = (
   plaintext: string,
@@ -43,12 +50,12 @@ export const encryptSecret = (
   ].join(':')
 }
 
-/** Returns `null` when the value is not in the v1 format, was made with another key or location, or was altered. */
+/** `reason` is `key` when the value was made with another `PAYLOAD_SECRET` or is not in the v1 format, and `integrity` when the key matches but the value or its location was changed. */
 export const decryptSecret = (
   stored: string,
   payloadSecret: string,
   location: string,
-): string | null => {
+): DecryptResult => {
   const parts = stored.split(':')
   const [version, keyId, initializationVector, tag, data] = parts
   const { id, key } = deriveKey(payloadSecret)
@@ -60,24 +67,25 @@ export const decryptSecret = (
     tag === undefined ||
     data === undefined
   ) {
-    return null
+    return { ok: false, reason: 'key' }
   }
   try {
     const ivBytes = Buffer.from(initializationVector, 'base64url')
     const tagBytes = Buffer.from(tag, 'base64url')
     if (ivBytes.length !== INITIALIZATION_VECTOR_BYTES || tagBytes.length !== AUTH_TAG_BYTES) {
-      return null
+      return { ok: false, reason: 'integrity' }
     }
     const decipher = createDecipheriv('aes-256-gcm', key, ivBytes, {
       authTagLength: AUTH_TAG_BYTES,
     })
     decipher.setAAD(Buffer.from(location))
     decipher.setAuthTag(tagBytes)
-    return Buffer.concat([
+    const plaintext = Buffer.concat([
       decipher.update(Buffer.from(data, 'base64url')),
       decipher.final(),
     ]).toString('utf8')
+    return { ok: true, plaintext }
   } catch {
-    return null
+    return { ok: false, reason: 'integrity' }
   }
 }

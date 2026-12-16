@@ -131,6 +131,9 @@ const kindOf = (value: unknown): string => {
   return typeof value
 }
 
+const describeReceived = (value: unknown): string =>
+  typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' ? String(value) : kindOf(value)
+
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== ''
 
@@ -281,11 +284,23 @@ const validateIntegrations = (integrations: unknown): IntegrationsDeclaration =>
   return definitions
 }
 
-const toSnakeCase = (value: string): string =>
-  value
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replaceAll('-', '_')
+/** Same rule as the `to-snake-case` package that `@payloadcms/drizzle` uses: every capital letter starts a new word, so `apiKEY` becomes `api_k_e_y`. */
+const toSnakeCase = (value: string): string => {
+  if (/[-_]/.test(value)) {
+    return value
+      .replaceAll(/[\W_]+(.|$)/g, (_match, next: string) => (next ? ` ${next}` : ''))
+      .toLowerCase()
+      .replaceAll(/\s/g, '_')
+  }
+  if (!/[a-z][A-Z]|[A-Z][a-z]/.test(value)) {
+    return value.toLowerCase()
+  }
+  return value
+    .replaceAll(/(.)([A-Z]+)/g, (_match, previous: string, capitals: string) =>
+      `${previous}_${capitals.toLowerCase().split('').join('_')}`,
+    )
     .toLowerCase()
+}
 
 const validateDatabaseNames = (definitions: IntegrationsDeclaration, globalSlug: string): void => {
   for (const [slug, integration] of Object.entries(definitions)) {
@@ -387,7 +402,7 @@ export const resolveOptions = (
   if (typeof cacheSeconds !== 'number' || !Number.isInteger(cacheSeconds) || cacheSeconds < 0) {
     throw optionError(
       'cacheSeconds',
-      `received ${typeof cacheSeconds === 'string' ? JSON.stringify(cacheSeconds) : typeof cacheSeconds === 'number' ? String(cacheSeconds) : kindOf(cacheSeconds)}`,
+      `received ${describeReceived(cacheSeconds)}`,
       'Pass a whole number of seconds, 0 to turn the cache off.',
     )
   }
