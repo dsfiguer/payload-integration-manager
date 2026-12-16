@@ -8,7 +8,13 @@ import {
   type IntegrationManagerOptions,
   type ResolvedIntegrationManagerOptions,
 } from './options.js'
-import { clearCache, stateKey, type ManagerState } from './runtime.js'
+import {
+  clearCache,
+  isManagerState,
+  MULTIPLE_REGISTRATION_MESSAGE,
+  stateKey,
+  type ManagerState,
+} from './runtime.js'
 import type { FieldDeclaration } from './types.js'
 
 export { defineIntegrations } from './define.js'
@@ -35,7 +41,7 @@ const titleCase = (name: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ')
 
-const secretField = (name: string, declaration: FieldDeclaration): Field => ({
+const secretField = (location: string, name: string, declaration: FieldDeclaration): Field => ({
   name,
   type: 'text',
   admin: {
@@ -65,7 +71,7 @@ const secretField = (name: string, declaration: FieldDeclaration): Field => ({
             true,
           )
         }
-        return encryptSecret(value, req.payload.secret)
+        return encryptSecret(value, req.payload.secret, location)
       },
     ],
   },
@@ -112,7 +118,9 @@ const buildTabs = (options: ResolvedIntegrationManagerOptions): Tab[] =>
     name: slug,
     ...(integration.description === undefined ? {} : { description: integration.description }),
     fields: Object.entries(integration.fields).map(([fieldName, field]) =>
-      field.type === 'secret' ? secretField(fieldName, field) : plainField(fieldName, field),
+      field.type === 'secret'
+        ? secretField(`${options.slug}.${slug}.${fieldName}`, fieldName, field)
+        : plainField(fieldName, field),
     ),
     label: integration.label ?? slug,
   }))
@@ -147,6 +155,10 @@ export const integrationManager =
   (input: IntegrationManagerOptions) =>
   (config: Config): Config => {
     const options = resolveOptions(input)
+
+    if (config.globals?.some((global) => isManagerState(global.custom?.[stateKey]))) {
+      throw new Error(`[${PACKAGE_NAME}] ${MULTIPLE_REGISTRATION_MESSAGE}`)
+    }
 
     if (config.globals?.some(({ slug }) => slug === options.slug)) {
       throw optionError(

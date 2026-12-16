@@ -1,8 +1,9 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
 
 const FORMAT_VERSION = 'v1'
-const KEY_CONTEXT = `payload-integration-manager:${FORMAT_VERSION}:`
+const KEY_INFO = `payload-integration-manager:${FORMAT_VERSION}`
 const INITIALIZATION_VECTOR_BYTES = 12
+const AUTH_TAG_BYTES = 16
 
 type DerivedKey = { id: string; key: Buffer }
 
@@ -13,17 +14,25 @@ const deriveKey = (payloadSecret: string): DerivedKey => {
   if (cached) {
     return cached
   }
-  const key = createHash('sha256').update(`${KEY_CONTEXT}${payloadSecret}`).digest()
+  const key = Buffer.from(hkdfSync('sha256', payloadSecret, '', KEY_INFO, 32))
   const id = createHash('sha256').update(key).digest('hex').slice(0, 8)
   const derived = { id, key }
   derivedKeys.set(payloadSecret, derived)
   return derived
 }
 
-export const encryptSecret = (plaintext: string, payloadSecret: string): string => {
+/** `location` is `<globalSlug>.<integration>.<field>`; it is authenticated, so a value cannot be moved to another field. */
+export const encryptSecret = (
+  plaintext: string,
+  payloadSecret: string,
+  location: string,
+): string => {
   const { id, key } = deriveKey(payloadSecret)
   const initializationVector = randomBytes(INITIALIZATION_VECTOR_BYTES)
-  const cipher = createCipheriv('aes-256-gcm', key, initializationVector)
+  const cipher = createCipheriv('aes-256-gcm', key, initializationVector, {
+    authTagLength: AUTH_TAG_BYTES,
+  })
+  cipher.setAAD(Buffer.from(location))
   const data = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
   return [
     FORMAT_VERSION,
@@ -34,8 +43,12 @@ export const encryptSecret = (plaintext: string, payloadSecret: string): string 
   ].join(':')
 }
 
-/** Returns `null` when the value is not in the v1 format, was made with another key, or was altered. */
-export const decryptSecret = (stored: string, payloadSecret: string): string | null => {
+/** Returns `null` when the value is not in the v1 format, was made with another key or location, or was altered. */
+export const decryptSecret = (
+  stored: string,
+  payloadSecret: string,
+  location: string,
+): string | null => {
   const parts = stored.split(':')
   const [version, keyId, initializationVector, tag, data] = parts
   const { id, key } = deriveKey(payloadSecret)
@@ -50,12 +63,16 @@ export const decryptSecret = (stored: string, payloadSecret: string): string | n
     return null
   }
   try {
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      key,
-      Buffer.from(initializationVector, 'base64url'),
-    )
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'))
+    const ivBytes = Buffer.from(initializationVector, 'base64url')
+    const tagBytes = Buffer.from(tag, 'base64url')
+    if (ivBytes.length !== INITIALIZATION_VECTOR_BYTES || tagBytes.length !== AUTH_TAG_BYTES) {
+      return null
+    }
+    const decipher = createDecipheriv('aes-256-gcm', key, ivBytes, {
+      authTagLength: AUTH_TAG_BYTES,
+    })
+    decipher.setAAD(Buffer.from(location))
+    decipher.setAuthTag(tagBytes)
     return Buffer.concat([
       decipher.update(Buffer.from(data, 'base64url')),
       decipher.final(),

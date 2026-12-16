@@ -23,6 +23,10 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     setLastInitialValue(initialValue)
     setIsReplacing(false)
     setDraft('')
+  } else if (isReplacing && draft !== '' && value === SECRET_MASK) {
+    // A save resets the form value to the mask while the typed draft is still open.
+    setIsReplacing(false)
+    setDraft('')
   }
 
   useEffect(() => {
@@ -31,10 +35,17 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     }
   }, [isReplacing])
 
+  const setInitialValueIfChanged = (): void => {
+    const initial = wasSet ? SECRET_MASK : null
+    if ((value ?? null) !== initial) {
+      setValue(initial)
+    }
+  }
+
   const restoreInitial = (): void => {
     setIsReplacing(false)
     setDraft('')
-    setValue(wasSet ? SECRET_MASK : null)
+    setInitialValueIfChanged()
   }
 
   const startReplacing = (): void => {
@@ -45,7 +56,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   const changeDraft = (nextDraft: string): void => {
     setDraft(nextDraft)
     if (nextDraft === '') {
-      setValue(wasSet ? SECRET_MASK : null)
+      setInitialValueIfChanged()
     } else {
       setValue(nextDraft)
     }

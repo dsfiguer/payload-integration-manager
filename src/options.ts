@@ -78,6 +78,16 @@ const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
 const globalSlugPattern = /^[a-z][a-z0-9-]*$/
 const fieldTypes = ['secret', 'text', 'select', 'checkbox']
+const commonFieldKeys = ['type', 'label', 'description', 'required']
+const fieldKeysByType: Record<string, readonly string[]> = {
+  checkbox: [...commonFieldKeys, 'defaultValue'],
+  secret: commonFieldKeys,
+  select: [...commonFieldKeys, 'defaultValue', 'options'],
+  text: [...commonFieldKeys, 'defaultValue'],
+}
+const integrationKeys = ['label', 'description', 'fields']
+const accessNames = ['read', 'update'] as const
+const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
 
 const editDistance = (from: string, to: string): number => {
   let previous = Array.from({ length: to.length + 1 }, (_, index) => index)
@@ -94,14 +104,14 @@ const editDistance = (from: string, to: string): number => {
   return previous[to.length] ?? 0
 }
 
-const rejectUnknownOptions = (input: object): void => {
+const rejectUnknownKeys = (path: string, input: object, validNames: readonly string[]): void => {
   for (const name of Object.keys(input)) {
-    if (!optionNames.includes(name)) {
-      const closest = optionNames.find((optionName) => editDistance(name, optionName) <= 2)
-      const valid = `Valid options: ${optionNames.join(', ')}.`
+    if (!validNames.includes(name)) {
+      const closest = validNames.find((validName) => editDistance(name, validName) <= 2)
+      const valid = `Valid ${path === '' ? 'options' : 'keys'}: ${validNames.join(', ')}.`
       throw optionError(
-        name,
-        'unknown option',
+        path === '' ? name : `${path}.${name}`,
+        path === '' ? 'unknown option' : 'unknown key',
         closest ? `Did you mean "${closest}"? ${valid}` : valid,
       )
     }
@@ -143,6 +153,10 @@ const validateField = (path: string, field: unknown): void => {
       'Use secret, text, select or checkbox.',
     )
   }
+  if (type === 'secret' && 'defaultValue' in field) {
+    throw optionError(`${path}.defaultValue`, 'not allowed on a secret', 'Remove it.')
+  }
+  rejectUnknownKeys(path, field, fieldKeysByType[type] ?? commonFieldKeys)
   if (label !== undefined && !isNonEmptyString(label)) {
     throw optionError(
       `${path}.label`,
@@ -193,10 +207,6 @@ const validateField = (path: string, field: unknown): void => {
         'Use one of the options.',
       )
     }
-  } else if (type === 'secret') {
-    if (defaultValue !== undefined) {
-      throw optionError(`${path}.defaultValue`, 'not allowed on a secret', 'Remove it.')
-    }
   } else if (
     defaultValue !== undefined &&
     typeof defaultValue !== (type === 'text' ? 'string' : 'boolean')
@@ -227,6 +237,13 @@ const validateIntegrations = (integrations: unknown): IntegrationsDeclaration =>
     if (slug.length > MAX_NAME_LENGTH || !camelCaseName.test(slug)) {
       throw invalidName(path, 'slug')
     }
+    if (payloadGlobalFieldNames.includes(slug)) {
+      throw optionError(
+        path,
+        `"${slug}" is a field Payload adds to every global`,
+        `Choose another slug. Reserved: ${payloadGlobalFieldNames.join(', ')}.`,
+      )
+    }
     if (!isPlainObject(integration)) {
       throw optionError(
         path,
@@ -234,6 +251,7 @@ const validateIntegrations = (integrations: unknown): IntegrationsDeclaration =>
         'Pass { fields, label?, description? }.',
       )
     }
+    rejectUnknownKeys(path, integration, integrationKeys)
     if (integration.label !== undefined && !isNonEmptyString(integration.label)) {
       throw optionError(
         `${path}.label`,
@@ -272,14 +290,15 @@ const toSnakeCase = (value: string): string =>
 const validateDatabaseNames = (definitions: IntegrationsDeclaration, globalSlug: string): void => {
   for (const [slug, integration] of Object.entries(definitions)) {
     for (const [fieldName, field] of Object.entries(integration.fields)) {
-      if (field.type !== 'select') {
-        continue
-      }
-      const name = `enum_${toSnakeCase(globalSlug)}_${toSnakeCase(slug)}_${toSnakeCase(fieldName)}`
-      if (name.length > MAX_DATABASE_NAME_LENGTH) {
+      const columnName = `${toSnakeCase(slug)}_${toSnakeCase(fieldName)}`
+      const enumName = `enum_${toSnakeCase(globalSlug)}_${columnName}`
+      const tooLong = [columnName, ...(field.type === 'select' ? [enumName] : [])].find(
+        (name) => name.length > MAX_DATABASE_NAME_LENGTH,
+      )
+      if (tooLong !== undefined) {
         throw optionError(
           `integrations.${slug}.fields.${fieldName}`,
-          `database name "${name}" is longer than ${MAX_DATABASE_NAME_LENGTH} characters`,
+          `database name "${tooLong}" is longer than ${MAX_DATABASE_NAME_LENGTH} characters`,
           'Use a shorter slug or field name.',
         )
       }
@@ -299,8 +318,11 @@ const resolveAccess = (
       'Pass { read, update } or leave it out.',
     )
   }
+  if (access !== undefined) {
+    rejectUnknownKeys('access', access, accessNames)
+  }
   const resolved = { read: requireLoggedIn, update: requireLoggedIn }
-  for (const name of ['read', 'update'] as const) {
+  for (const name of accessNames) {
     const candidate = access?.[name]
     if (candidate === undefined) {
       continue
@@ -338,7 +360,7 @@ export const resolveOptions = (
       `Pass { ${optionNames.join(', ')} }.`,
     )
   }
-  rejectUnknownOptions(input ?? {})
+  rejectUnknownKeys('', input ?? {}, optionNames)
   const {
     access,
     adminGroup = defaults.adminGroup,
@@ -362,7 +384,11 @@ export const resolveOptions = (
   const resolvedAdminGroup = resolveText('adminGroup', adminGroup)
   const resolvedAccess = resolveAccess(access)
   if (typeof cacheSeconds !== 'number' || !Number.isInteger(cacheSeconds) || cacheSeconds < 0) {
-    throw optionError('cacheSeconds', 'must be a whole number of 0 or more', '')
+    throw optionError(
+      'cacheSeconds',
+      `received ${typeof cacheSeconds === 'string' ? JSON.stringify(cacheSeconds) : typeof cacheSeconds === 'number' ? String(cacheSeconds) : kindOf(cacheSeconds)}`,
+      'Pass a whole number of seconds, 0 to turn the cache off.',
+    )
   }
   if (typeof disabled !== 'boolean') {
     throw optionError(
