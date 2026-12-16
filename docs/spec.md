@@ -34,7 +34,7 @@ Plugin options:
 | `slug` | `string` | `'integrations'` | Global slug | `^[a-z][a-z0-9-]*$`; no other global with that slug |
 | `label` | `string` | `'Integrations'` | Page title and nav label | Non-empty |
 | `adminGroup` | `string` | `'Settings'` | Nav group | Non-empty |
-| `access` | `{ read?, update? }` (Payload access fns) | logged-in user | Who can open and save the page | Functions |
+| `access` | `{ read?, update? }` (Payload access fns) | user from the admin user collection (`config.admin.user`) | Who can open and save the page | Functions |
 | `cacheSeconds` | `number` | `30` | How long `get` keeps decrypted values in memory. A save on this server clears it at once | Integer ≥ 0 |
 | `disabled` | `boolean` | `false` | See behaviour | Boolean |
 

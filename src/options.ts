@@ -9,7 +9,7 @@ import {
 
 export type IntegrationManagerOptions = {
   /**
-   * Who can open and save the page. Each defaults to "any logged-in user".
+   * Who can open and save the page. Each defaults to a logged-in user from the admin user collection (`config.admin.user`).
    */
   access?: { read?: Access; update?: Access }
   /**
@@ -306,7 +306,8 @@ const validateDatabaseNames = (definitions: IntegrationsDeclaration, globalSlug:
   }
 }
 
-const requireLoggedIn: Access = ({ req }) => Boolean(req.user)
+const requireAdminUser: Access = ({ req }) =>
+  req.user !== null && req.user !== undefined && req.user.collection === req.payload.config.admin.user
 
 const resolveAccess = (
   access: IntegrationManagerOptions['access'],
@@ -321,7 +322,7 @@ const resolveAccess = (
   if (access !== undefined) {
     rejectUnknownKeys('access', access, accessNames)
   }
-  const resolved = { read: requireLoggedIn, update: requireLoggedIn }
+  const resolved = { read: requireAdminUser, update: requireAdminUser }
   for (const name of accessNames) {
     const candidate = access?.[name]
     if (candidate === undefined) {
