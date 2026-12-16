@@ -350,13 +350,11 @@ export interface Integration {
   id: number;
   stripe?: {
     accountId?: string | null;
-    mode?: ('test' | 'live') | null;
     secretKey?: string | null;
     webhookSecret?: string | null;
   };
   mailchimp?: {
     apiKey?: string | null;
-    doubleOptIn?: boolean | null;
     serverPrefix?: string | null;
   };
   updatedAt?: string | null;
@@ -371,7 +369,6 @@ export interface IntegrationsSelect<T extends boolean = true> {
     | T
     | {
         accountId?: T;
-        mode?: T;
         secretKey?: T;
         webhookSecret?: T;
       };
@@ -379,7 +376,6 @@ export interface IntegrationsSelect<T extends boolean = true> {
     | T
     | {
         apiKey?: T;
-        doubleOptIn?: T;
         serverPrefix?: T;
       };
   updatedAt?: T;

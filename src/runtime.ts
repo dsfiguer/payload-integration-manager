@@ -74,13 +74,6 @@ const findState = (payload: Payload): ManagerState => {
   return state
 }
 
-const normalize = (value: unknown, type: string): IntegrationValue => {
-  if (type === 'checkbox') {
-    return typeof value === 'boolean' ? value : null
-  }
-  return typeof value === 'string' && value !== '' ? value : null
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
@@ -113,31 +106,25 @@ export const readIntegration = async (
   const sectionValues = isRecord(section) ? section : {}
 
   const values: Record<string, IntegrationValue> = {}
-  for (const [fieldName, field] of Object.entries(integration.fields)) {
+  for (const fieldName of Object.keys(integration.fields)) {
     const storedValue = sectionValues[fieldName]
-    const isUnset =
-      storedValue === undefined || storedValue === null || (field.type !== 'secret' && storedValue === '')
-    const value =
-      isUnset && field.type !== 'secret' && field.defaultValue !== undefined
-        ? field.defaultValue
-        : normalize(storedValue, field.type)
-    if (field.type === 'secret' && typeof value === 'string') {
-      const result = decryptSecret(
-        value,
-        payload.secret,
-        secretLocation(state.slug, slug, fieldName),
-      )
-      if (!result.ok) {
-        throw runtimeError(
-          result.reason === 'key'
-            ? `${slug}.${fieldName}: cannot decrypt. PAYLOAD_SECRET has changed since it was saved. Enter the value again on the ${state.label} page.`
-            : `${slug}.${fieldName}: cannot decrypt. The stored value was changed or moved, for example by renaming the slug option. Enter the value again on the ${state.label} page.`,
-        )
-      }
-      values[fieldName] = result.plaintext
-    } else {
-      values[fieldName] = value
+    if (typeof storedValue !== 'string' || storedValue === '') {
+      values[fieldName] = null
+      continue
     }
+    const result = decryptSecret(
+      storedValue,
+      payload.secret,
+      secretLocation(state.slug, slug, fieldName),
+    )
+    if (!result.ok) {
+      throw runtimeError(
+        result.reason === 'key'
+          ? `${slug}.${fieldName}: cannot decrypt. PAYLOAD_SECRET has changed since it was saved. Enter the value again on the ${state.label} page.`
+          : `${slug}.${fieldName}: cannot decrypt. The stored value was changed or moved, for example by renaming the slug option. Enter the value again on the ${state.label} page.`,
+      )
+    }
+    values[fieldName] = result.plaintext
   }
 
   if (

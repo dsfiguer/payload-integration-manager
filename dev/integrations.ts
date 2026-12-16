@@ -4,19 +4,17 @@ export const integrations = defineIntegrations({
   stripe: {
     description: 'Payments.',
     fields: {
-      accountId: { type: 'text' },
-      mode: { type: 'select', defaultValue: 'test', options: ['test', 'live'] },
-      secretKey: { type: 'secret', label: 'Secret key', required: true },
-      webhookSecret: { type: 'secret', label: 'Webhook secret' },
+      accountId: {},
+      secretKey: { label: 'Secret key', required: true },
+      webhookSecret: { label: 'Webhook secret' },
     },
     label: 'Stripe',
   },
   mailchimp: {
     description: 'Newsletter signup.',
     fields: {
-      apiKey: { type: 'secret', label: 'API key' },
-      doubleOptIn: { type: 'checkbox', defaultValue: true, label: 'Double opt-in' },
-      serverPrefix: { type: 'text', label: 'Server prefix' },
+      apiKey: { label: 'API key', required: true },
+      serverPrefix: { label: 'Server prefix' },
     },
     label: 'Mailchimp',
   },

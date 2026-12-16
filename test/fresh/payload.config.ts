@@ -10,8 +10,8 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 const integrations = defineIntegrations({
   stripe: {
     fields: {
-      mode: { type: 'select', defaultValue: 'test', options: ['test', 'live'] },
-      secretKey: { type: 'secret', required: true },
+      accountId: {},
+      secretKey: { required: true },
     },
     label: 'Stripe',
   },

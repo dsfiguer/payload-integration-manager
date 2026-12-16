@@ -2,7 +2,7 @@
 
 ## 1. Name and purpose
 Package `@dsfiguer/payload-integration-manager`. Public repo.
-The developer declares the integrations a site uses and the fields each one needs. Clients fill them in on one admin settings page. Secret fields are encrypted in the database. Server code reads values with `integrations.get()` instead of environment variables.
+The developer declares the integrations a site uses and the keys each one needs. Clients fill them in on one admin settings page. Every value is a string and is encrypted in the database. Server code reads values with `integrations.get()` instead of environment variables.
 
 ## 2. Config
 
@@ -14,16 +14,16 @@ export const integrations = defineIntegrations({
     label: 'Stripe',
     description: 'Payments.',
     fields: {
-      secretKey: { type: 'secret', label: 'Secret key', required: true },
-      mode: { type: 'select', options: ['test', 'live'], defaultValue: 'test' },
-      accountId: { type: 'text' },
+      secretKey: { label: 'Secret key', required: true },
+      webhookSecret: { label: 'Webhook secret' },
+      accountId: {},
     },
   },
 })
 
 plugins: [integrationManager({ integrations })]
 
-const { secretKey, mode } = await integrations.require(payload, 'stripe')
+const { secretKey, accountId } = await integrations.require(payload, 'stripe')
 ```
 
 Plugin options:
@@ -47,32 +47,28 @@ Integration (`defineIntegrations` key and value):
 | `description` | `string` | none | |
 | `fields` | object of fields | required | At least one field |
 
-Field:
+Field (an encrypted key/value; there is no type):
 
-| Key | Type | Applies to | Validation |
-|---|---|---|---|
-| key (name) | `string` | all | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars |
-| `type` | `'secret' \| 'text' \| 'select' \| 'checkbox'` | all | One of these |
-| `label` | `string` | all | Defaults to the key, title-cased |
-| `description` | `string` | all | Shown under the field |
-| `required` | `boolean` | all | Not enforced on save; `require()` checks it |
-| `options` | `string[]` | select | Non-empty, unique |
-| `defaultValue` | `string` / `boolean` | text, select, checkbox | Select: one of `options`. Not allowed on secret |
+| Key | Type | Validation |
+|---|---|---|
+| key (name) | `string` | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars |
+| `label` | `string` | Non-empty. Defaults to the key, title-cased |
+| `description` | `string` | Shown under the field |
+| `required` | `boolean` | Not enforced on save; `require()` checks it |
 
-The generated Postgres column name for each field, `<integration>_<field>` in snake case, and the enum name for each select, `enum_<slug>_<integration>_<field>` in snake case, must be at most 63 chars.
+The generated Postgres column name for each field, `<integration>_<field>` in snake case, must be at most 63 chars.
 
-Unknown keys are rejected in the plugin options, in each integration, in each field (`options` only on select, `defaultValue` not on secret) and in `access` (only `read` and `update`), with a "Did you mean" hint when one is close.
+Unknown keys are rejected in the plugin options, in each integration, in each field (a `type`, `options` or `defaultValue` key is unknown) and in `access` (only `read` and `update`), with a "Did you mean" hint when one is close.
 
 ## 3. Behaviour
 - Adds one global (`slug`) in `adminGroup`, with a tab per integration, in declaration order. Versions and drafts off.
-- `secret` fields: one text column holding ciphertext `v1:<keyId>:<iv>:<tag>:<data>` (AES-256-GCM, random 12-byte IV, 16-byte tag; key from `PAYLOAD_SECRET` via HKDF-SHA256 with info `payload-integration-manager:v1`; `<globalSlug>.<integration>.<field>` is authenticated as AAD, so a value copied to another field does not decrypt). Not localized.
-  - Renaming the `slug` option, an integration key or a field name changes the authenticated location, so stored secrets stop decrypting and must be entered again.
+- Every field is one text column holding ciphertext `v1:<keyId>:<iv>:<tag>:<data>` (AES-256-GCM, random 12-byte IV, 16-byte tag; key from `PAYLOAD_SECRET` via HKDF-SHA256 with info `payload-integration-manager:v1`; `<globalSlug>.<integration>.<field>` is authenticated as AAD, so a value copied to another field does not decrypt). Not localized.
+  - Renaming the `slug` option, an integration key or a field name changes the authenticated location, so stored values stop decrypting and must be entered again.
   - Read through REST, GraphQL, Local API or admin: returns `'••••••••'` when set, `null` when not. Never plaintext, never ciphertext.
   - Write: the mask or `undefined` keeps the stored value; `null` or `''` clears it; any other string is encrypted.
-  - Admin uses the `SecretField` client component: shows Set or Not set, with Replace (password input), Clear and Cancel. The value never goes to the browser.
-- `text`, `select`, `checkbox` are plain Payload fields.
-- `integrations.get(payload, slug)` reads the global with `payload.db.findGlobal`, decrypts secrets and returns a typed object. A non-secret field with no stored value returns its `defaultValue` if it has one, else `null`. Cached per Payload instance for `cacheSeconds`; the global's `afterChange` clears the cache. `afterChange` runs before the transaction commits, so a read that starts within 2 seconds after a save is returned but not cached.
-- `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those fields non-null.
+  - Admin uses the `SecretField` client component. At rest each key shows its label, "Set" (with a check icon) or "Not set", and one Edit button. Edit opens, below that row, a password input "Enter a new value" with a Cancel button, and, when a value is saved, a "Remove value" button. Remove value sets `null` and shows "Will be removed on save" with Undo. An empty input keeps the old value. After a save the field returns to the resting state. The value never goes to the browser.
+- `integrations.get(payload, slug)` reads the global with `payload.db.findGlobal`, decrypts every value and returns an object with `string | null` per key (`null` when not set). Cached per Payload instance for `cacheSeconds`; the global's `afterChange` clears the cache. `afterChange` runs before the transaction commits, so a read that starts within 2 seconds after a save is returned but not cached.
+- `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those keys as `string`.
 - `getIntegration(payload, slug)` untyped helper, exported for code that cannot import the declaration.
 - No environment-variable fallback.
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so secrets are still encrypted on save); `get` and `require` throw.
@@ -85,11 +81,7 @@ Config (thrown at startup):
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>: "<slug>" is a field Payload adds to every global. Choose another slug. Reserved: id, createdAt, updatedAt, globalType.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields: has no fields. Declare at least one.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: invalid name. Use camelCase letters and digits, starting with a letter, at most 32 characters.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.type: "<type>" is not supported. Use secret, text, select or checkbox.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.options: is empty. Give at least one option.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.defaultValue: "<value>" is not in options. Use one of the options.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.defaultValue: not allowed on a secret. Remove it.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.` (also on `integrations.<slug>.<key>` and `access.<key>`)
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.` (also on `integrations.<slug>.<key>` and `access.<key>`; a field's valid keys are label, description, required)
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: database name "<name>" is longer than 63 characters. Use a shorter slug or field name.`
 - `[@dsfiguer/payload-integration-manager] slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`
 - `[@dsfiguer/payload-integration-manager] slug: a global named "<slug>" already exists. Choose another slug.`

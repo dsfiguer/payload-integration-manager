@@ -77,14 +77,7 @@ const MAX_NAME_LENGTH = 32
 const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
 const globalSlugPattern = /^[a-z][a-z0-9-]*$/
-const fieldTypes = ['secret', 'text', 'select', 'checkbox']
-const commonFieldKeys = ['type', 'label', 'description', 'required']
-const fieldKeysByType: Record<string, readonly string[]> = {
-  checkbox: [...commonFieldKeys, 'defaultValue'],
-  secret: commonFieldKeys,
-  select: [...commonFieldKeys, 'defaultValue', 'options'],
-  text: [...commonFieldKeys, 'defaultValue'],
-}
+const fieldKeys = ['label', 'description', 'required']
 const integrationKeys = ['label', 'description', 'fields']
 const accessNames = ['read', 'update'] as const
 const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
@@ -146,20 +139,14 @@ const invalidName = (path: string, what: 'name' | 'slug'): Error =>
 
 const validateField = (path: string, field: unknown): void => {
   if (!isPlainObject(field)) {
-    throw optionError(path, `expected an object, received ${kindOf(field)}`, 'Pass { type, ... }.')
-  }
-  const { defaultValue, description, label, options, required, type } = field
-  if (typeof type !== 'string' || !fieldTypes.includes(type)) {
     throw optionError(
-      `${path}.type`,
-      `"${String(type)}" is not supported`,
-      'Use secret, text, select or checkbox.',
+      path,
+      `expected an object, received ${kindOf(field)}`,
+      'Pass { label?, description?, required? }.',
     )
   }
-  if (type === 'secret' && 'defaultValue' in field) {
-    throw optionError(`${path}.defaultValue`, 'not allowed on a secret', 'Remove it.')
-  }
-  rejectUnknownKeys(path, field, fieldKeysByType[type] ?? commonFieldKeys)
+  rejectUnknownKeys(path, field, fieldKeys)
+  const { description, label, required } = field
   if (label !== undefined && !isNonEmptyString(label)) {
     throw optionError(
       `${path}.label`,
@@ -179,45 +166,6 @@ const validateField = (path: string, field: unknown): void => {
       `${path}.required`,
       `expected a boolean, received ${kindOf(required)}`,
       'Pass true or false.',
-    )
-  }
-
-  if (type === 'select') {
-    if (!Array.isArray(options) || options.length === 0) {
-      throw optionError(`${path}.options`, 'is empty', 'Give at least one option.')
-    }
-    const seen = new Set<string>()
-    for (const option of options as unknown[]) {
-      if (!isNonEmptyString(option)) {
-        throw optionError(
-          `${path}.options`,
-          `"${String(option)}" is not a non-empty string`,
-          'Use strings.',
-        )
-      }
-      if (seen.has(option)) {
-        throw optionError(`${path}.options`, `"${option}" is listed twice`, 'Remove the duplicate.')
-      }
-      seen.add(option)
-    }
-    if (
-      defaultValue !== undefined &&
-      (typeof defaultValue !== 'string' || !seen.has(defaultValue))
-    ) {
-      throw optionError(
-        `${path}.defaultValue`,
-        `"${typeof defaultValue === 'string' ? defaultValue : kindOf(defaultValue)}" is not in options`,
-        'Use one of the options.',
-      )
-    }
-  } else if (
-    defaultValue !== undefined &&
-    typeof defaultValue !== (type === 'text' ? 'string' : 'boolean')
-  ) {
-    throw optionError(
-      `${path}.defaultValue`,
-      `expected a ${type === 'text' ? 'string' : 'boolean'}, received ${kindOf(defaultValue)}`,
-      `Pass a ${type === 'text' ? 'string' : 'boolean'}.`,
     )
   }
 }
@@ -302,18 +250,14 @@ const toSnakeCase = (value: string): string => {
     .toLowerCase()
 }
 
-const validateDatabaseNames = (definitions: IntegrationsDeclaration, globalSlug: string): void => {
+const validateDatabaseNames = (definitions: IntegrationsDeclaration): void => {
   for (const [slug, integration] of Object.entries(definitions)) {
-    for (const [fieldName, field] of Object.entries(integration.fields)) {
+    for (const fieldName of Object.keys(integration.fields)) {
       const columnName = `${toSnakeCase(slug)}_${toSnakeCase(fieldName)}`
-      const enumName = `enum_${toSnakeCase(globalSlug)}_${columnName}`
-      const tooLong = [columnName, ...(field.type === 'select' ? [enumName] : [])].find(
-        (name) => name.length > MAX_DATABASE_NAME_LENGTH,
-      )
-      if (tooLong !== undefined) {
+      if (columnName.length > MAX_DATABASE_NAME_LENGTH) {
         throw optionError(
           `integrations.${slug}.fields.${fieldName}`,
-          `database name "${tooLong}" is longer than ${MAX_DATABASE_NAME_LENGTH} characters`,
+          `database name "${columnName}" is longer than ${MAX_DATABASE_NAME_LENGTH} characters`,
           'Use a shorter slug or field name.',
         )
       }
@@ -413,7 +357,7 @@ export const resolveOptions = (
       'Pass true or false.',
     )
   }
-  validateDatabaseNames(definitions, slug)
+  validateDatabaseNames(definitions)
 
   return {
     access: resolvedAccess,

@@ -62,19 +62,44 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     }
   }
 
-  const statusText = isClearPending ? 'Will be cleared on save' : wasSet ? 'Set' : 'Not set'
+  const removeValue = (): void => {
+    setIsReplacing(false)
+    setDraft('')
+    setValue(null)
+  }
+
+  const statusText = isClearPending ? 'Will be removed on save' : wasSet ? 'Set' : 'Not set'
 
   return (
     <div className={styles.wrapper}>
       <FieldLabel htmlFor={inputId} label={field.label} path={path} required={field.required} />
+      <div className={styles.row}>
+        <output
+          aria-live="polite"
+          className={`${styles.status} ${isClearPending ? styles.statusPending : wasSet ? styles.statusSet : ''}`}
+          id={isReplacing ? undefined : inputId}
+        >
+          {wasSet && !isClearPending ? <span aria-hidden="true">✓</span> : null}
+          {statusText}
+        </output>
+        {readOnly || isReplacing ? null : isClearPending ? (
+          <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
+            Undo
+          </Button>
+        ) : (
+          <Button buttonStyle="secondary" onClick={startReplacing} size="medium" type="button">
+            Edit
+          </Button>
+        )}
+      </div>
       {isReplacing ? (
-        <div className={styles.row}>
+        <div className={`${styles.row} ${styles.editor}`}>
           <input
             autoComplete="new-password"
             className={styles.input}
             id={inputId}
             onChange={(event) => changeDraft(event.target.value)}
-            placeholder="Paste the new value"
+            placeholder="Enter a new value"
             ref={inputRef}
             type="password"
             value={draft}
@@ -82,61 +107,13 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
           <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
             Cancel
           </Button>
+          {wasSet ? (
+            <Button buttonStyle="secondary" onClick={removeValue} size="medium" type="button">
+              Remove value
+            </Button>
+          ) : null}
         </div>
-      ) : (
-        <div className={styles.row}>
-          <output
-            aria-live="polite"
-            className={`${styles.status} ${isClearPending ? styles.statusPending : wasSet ? styles.statusSet : ''}`}
-            id={inputId}
-          >
-            {wasSet && !isClearPending ? <span aria-hidden="true">✓</span> : null}
-            {statusText}
-          </output>
-          {readOnly ? null : (
-            <span className={styles.actions}>
-              {isClearPending ? (
-                <Button
-                  buttonStyle="secondary"
-                  onClick={restoreInitial}
-                  size="medium"
-                  type="button"
-                >
-                  Undo
-                </Button>
-              ) : wasSet ? (
-                <>
-                  <Button
-                    buttonStyle="secondary"
-                    onClick={startReplacing}
-                    size="medium"
-                    type="button"
-                  >
-                    Replace
-                  </Button>
-                  <Button
-                    buttonStyle="secondary"
-                    onClick={() => setValue(null)}
-                    size="medium"
-                    type="button"
-                  >
-                    Clear
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  buttonStyle="secondary"
-                  onClick={startReplacing}
-                  size="medium"
-                  type="button"
-                >
-                  Set value
-                </Button>
-              )}
-            </span>
-          )}
-        </div>
-      )}
+      ) : null}
       <FieldDescription description={field.admin?.description} path={path} />
     </div>
   )

@@ -20,16 +20,12 @@ export { defineIntegrations } from './define.js'
 export { getIntegration } from './runtime.js'
 export type { IntegrationManagerOptions }
 export type {
-  CheckboxFieldDeclaration,
   FieldDeclaration,
   IntegrationDeclaration,
   Integrations,
   IntegrationsDeclaration,
   IntegrationValues,
   RequiredIntegrationValues,
-  SecretFieldDeclaration,
-  SelectFieldDeclaration,
-  TextFieldDeclaration,
 } from './types.js'
 export { SECRET_MASK }
 
@@ -78,48 +74,12 @@ const secretField = (location: string, name: string, declaration: FieldDeclarati
   localized: false,
 })
 
-const plainField = (name: string, declaration: FieldDeclaration): Field => {
-  const label = declaration.label ?? titleCase(name)
-  const admin =
-    declaration.description === undefined ? undefined : { description: declaration.description }
-  switch (declaration.type) {
-    case 'checkbox':
-      return {
-        name,
-        type: 'checkbox',
-        ...(admin && { admin }),
-        ...(declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
-        label,
-      }
-    case 'select':
-      return {
-        name,
-        type: 'select',
-        ...(admin && { admin }),
-        ...(declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
-        label,
-        options: [...declaration.options],
-      }
-    default:
-      return {
-        name,
-        type: 'text',
-        ...(admin && { admin }),
-        ...(declaration.type === 'text' &&
-          declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
-        label,
-      }
-  }
-}
-
 const buildTabs = (options: ResolvedIntegrationManagerOptions): Tab[] =>
   Object.entries(options.definitions).map(([slug, integration]) => ({
     name: slug,
     ...(integration.description === undefined ? {} : { description: integration.description }),
     fields: Object.entries(integration.fields).map(([fieldName, field]) =>
-      field.type === 'secret'
-        ? secretField(secretLocation(options.slug, slug, fieldName), fieldName, field)
-        : plainField(fieldName, field),
+      secretField(secretLocation(options.slug, slug, fieldName), fieldName, field),
     ),
     label: integration.label ?? slug,
   }))

@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-type FieldBase = {
+export type FieldDeclaration = {
   /** Text shown under the field. */
   description?: string
   /** Label in the admin. Defaults to the field key, title-cased. */
@@ -8,24 +8,6 @@ type FieldBase = {
   /** Not enforced on save. `require()` throws when a required field has no value. */
   required?: boolean
 }
-
-export type SecretFieldDeclaration = FieldBase & { type: 'secret' }
-
-export type TextFieldDeclaration = FieldBase & { defaultValue?: string; type: 'text' }
-
-export type SelectFieldDeclaration = FieldBase & {
-  defaultValue?: string
-  options: readonly string[]
-  type: 'select'
-}
-
-export type CheckboxFieldDeclaration = FieldBase & { defaultValue?: boolean; type: 'checkbox' }
-
-export type FieldDeclaration =
-  | CheckboxFieldDeclaration
-  | SecretFieldDeclaration
-  | SelectFieldDeclaration
-  | TextFieldDeclaration
 
 export type IntegrationDeclaration = {
   description?: string
@@ -36,20 +18,12 @@ export type IntegrationDeclaration = {
 
 export type IntegrationsDeclaration = Record<string, IntegrationDeclaration>
 
-type FieldValue<Field> = Field extends { options: readonly (infer Option)[]; type: 'select' }
-  ? Option
-  : Field extends { type: 'checkbox' }
-    ? boolean
-    : string
-
 export type IntegrationValues<Fields> = {
-  [Name in keyof Fields]: FieldValue<Fields[Name]> | null
+  [Name in keyof Fields]: string | null
 }
 
 export type RequiredIntegrationValues<Fields> = {
-  [Name in keyof Fields]: Fields[Name] extends { required: true }
-    ? NonNullable<FieldValue<Fields[Name]>>
-    : FieldValue<Fields[Name]> | null
+  [Name in keyof Fields]: Fields[Name] extends { required: true } ? string : string | null
 }
 
 export type IntegrationFields<
@@ -79,4 +53,4 @@ export type Integrations<Declaration extends IntegrationsDeclaration> = Integrat
   ) => Promise<RequiredIntegrationValues<IntegrationFields<Declaration, Slug>>>
 }
 
-export type IntegrationValue = boolean | string | null
+export type IntegrationValue = string | null
