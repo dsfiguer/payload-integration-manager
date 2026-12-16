@@ -1,4 +1,4 @@
-import { getIntegration, SECRET_MASK } from '@dsfiguer/payload-integration-manager'
+import { getIntegration, integrationManager, SECRET_MASK } from '@dsfiguer/payload-integration-manager'
 import { GRAPHQL_POST, REST_GET } from '@payloadcms/next/routes'
 import type { Access, Payload } from 'payload'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -234,7 +234,10 @@ describe('README samples', () => {
 
   it('custom access lets editors save', async () => {
     const payload = await start({
-      pluginOptions: { access: { read: editorAccess, update: editorAccess } },
+      plugin: integrationManager({
+        integrations,
+        access: { read: editorAccess, update: editorAccess },
+      }),
     })
     const admin = await payload.create({ collection: 'users', data: devUser })
     const editor = await payload.create({

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { integrationManager } from '@dsfiguer/payload-integration-manager'
 import type { IntegrationManagerOptions } from '@dsfiguer/payload-integration-manager'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { buildConfig, BasePayload, type CollectionConfig, type Payload, type SanitizedConfig } from 'payload'
+import { buildConfig, BasePayload, type CollectionConfig, type Payload, type Plugin, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 
 import { databaseAdapter } from './databaseAdapter.js'
@@ -17,6 +17,7 @@ export const defaultSecret = 'test-secret_key'
 export type TestPayloadOptions = {
   collections?: CollectionConfig[]
   databaseFile?: string
+  plugin?: Plugin
   pluginOptions?: Partial<IntegrationManagerOptions>
   secret?: string
 }
@@ -49,7 +50,7 @@ export const buildTestConfig = (options: TestPayloadOptions = {}): Promise<Sanit
       db: databaseAdapter(),
       editor: lexicalEditor(),
       email: testEmailAdapter,
-      plugins: [integrationManager({ integrations, ...options.pluginOptions })],
+      plugins: [options.plugin ?? integrationManager({ integrations, ...options.pluginOptions })],
       secret: options.secret ?? defaultSecret,
       sharp,
     }),
