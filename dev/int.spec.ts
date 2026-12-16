@@ -1,6 +1,6 @@
 import { getIntegration, SECRET_MASK } from '@dsfiguer/payload-integration-manager'
 import { GRAPHQL_POST, REST_GET } from '@payloadcms/next/routes'
-import type { Payload } from 'payload'
+import type { Access, Payload } from 'payload'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
@@ -205,6 +205,56 @@ describe('moved ciphertext', () => {
 
     await expect(integrations.get(payload, 'stripe')).rejects.toThrow(
       `${prefix} stripe.webhookSecret: cannot decrypt. The stored value was changed or moved, for example by renaming the slug option. Enter the value again on the Integrations page.`,
+    )
+  })
+})
+
+const editorAccess: Access = ({ req }) => req.user?.email.endsWith('@editors.example.test') === true
+
+describe('README samples', () => {
+  it('reads credentials in server code', async () => {
+    const payload = await start()
+    await save(payload, { stripe: { secretKey: 'sk_sample' }, mailchimp: { apiKey: 'mc_sample' } })
+    class StripeClient {
+      constructor(readonly secretKey: string) {}
+    }
+
+    const stripe = await integrations.require(payload, 'stripe')
+    const client = new StripeClient(stripe.secretKey)
+
+    const mailchimp = await integrations.get(payload, 'mailchimp')
+    if (mailchimp.apiKey === null) {
+      throw new Error('Mailchimp is not set up yet.')
+    }
+    const newsletterKey = mailchimp.apiKey
+
+    expect(client.secretKey).toBe('sk_sample')
+    expect(newsletterKey).toBe('mc_sample')
+  })
+
+  it('custom access lets editors save', async () => {
+    const payload = await start({
+      pluginOptions: { access: { read: editorAccess, update: editorAccess } },
+    })
+    const admin = await payload.create({ collection: 'users', data: devUser })
+    const editor = await payload.create({
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      collection: 'customers' as 'users',
+      data: { email: 'ana@editors.example.test', password: 'test' },
+    })
+    const update = (user: object) =>
+      payload.updateGlobal({
+        data: { stripe: { secretKey: 'sk_editor' } },
+        overrideAccess: false,
+        slug: 'integrations',
+        user,
+      })
+
+    await expect(update({ ...editor, collection: 'customers' })).resolves.toMatchObject({
+      stripe: { secretKey: SECRET_MASK },
+    })
+    await expect(update({ ...admin, collection: 'users' })).rejects.toThrow(
+      'You are not allowed to perform this action.',
     )
   })
 })
