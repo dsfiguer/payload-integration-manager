@@ -92,21 +92,54 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     setValue(null)
   }
 
-  const statusText = isRemovalPending ? 'Will be removed on save' : wasSet ? 'Set' : 'Not set'
+  const statusText = isRemovalPending ? 'Will be removed on save' : wasSet ? 'Saved' : 'Not set'
 
   return (
-    <div className={styles.wrapper}>
+    <div className={`field-type ${styles.wrapper}`}>
       <FieldLabel htmlFor={inputId} label={field.label} path={path} required={field.required} />
       <div className={styles.row}>
-        <output
-          aria-live="polite"
-          className={`${styles.status} ${isRemovalPending ? styles.statusPending : wasSet ? styles.statusSet : ''}`}
-          id={isEditing ? undefined : inputId}
-        >
-          {wasSet && !isRemovalPending ? <span aria-hidden="true">✓</span> : null}
-          {statusText}
-        </output>
-        {readOnly || isEditing ? null : isRemovalPending ? (
+        {isEditing ? (
+          <input
+            autoComplete="new-password"
+            className={styles.box}
+            id={inputId}
+            onChange={(event) => changeDraft(event.target.value)}
+            onKeyDown={saveOnEnter}
+            placeholder={wasSet ? 'Enter a new value to replace the saved one' : 'Enter a value'}
+            ref={inputRef}
+            type="password"
+            value={draft}
+          />
+        ) : (
+          <output
+            aria-live="polite"
+            className={`${styles.box} ${styles.display} ${isRemovalPending ? styles.pending : ''}`}
+            id={inputId}
+          >
+            {wasSet && !isRemovalPending ? (
+              <span aria-hidden="true" className={styles.dots}>
+                ••••••••••••
+              </span>
+            ) : null}
+            <span className={styles.status}>{statusText}</span>
+          </output>
+        )}
+        {readOnly ? null : isEditing ? (
+          <>
+            <Button
+              buttonStyle="primary"
+              disabled={draft === '' || isSaving}
+              onClick={saveDraft}
+              size="medium"
+              type="button"
+            >
+              Save
+            </Button>
+            <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
+              Cancel
+            </Button>
+          </>
+        ) : isRemovalPending ? (
           <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
             Undo
           </Button>
@@ -116,37 +149,10 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
           </Button>
         )}
       </div>
-      {isEditing ? (
-        <div className={`${styles.row} ${styles.editor}`}>
-          <input
-            autoComplete="new-password"
-            className={styles.input}
-            id={inputId}
-            onChange={(event) => changeDraft(event.target.value)}
-            onKeyDown={saveOnEnter}
-            placeholder="Enter a new value"
-            ref={inputRef}
-            type="password"
-            value={draft}
-          />
-          <Button
-            buttonStyle="primary"
-            disabled={draft === '' || isSaving}
-            onClick={saveDraft}
-            size="medium"
-            type="button"
-          >
-            Save
-          </Button>
-          <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
-            Cancel
-          </Button>
-          {wasSet ? (
-            <Button buttonStyle="secondary" onClick={removeValue} size="medium" type="button">
-              Remove value
-            </Button>
-          ) : null}
-        </div>
+      {isEditing && wasSet ? (
+        <button className={styles.remove} onClick={removeValue} type="button">
+          Remove saved value
+        </button>
       ) : null}
       <FieldDescription description={field.admin?.description} path={path} />
     </div>
