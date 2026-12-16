@@ -68,7 +68,7 @@ The generated Postgres enum name for each select, `enum_<slug>_<integration>_<fi
   - Write: the mask or `undefined` keeps the stored value; `null` or `''` clears it; any other string is encrypted.
   - Admin uses the `SecretField` client component: shows Set or Not set, with Replace (password input), Clear and Cancel. The value never goes to the browser.
 - `text`, `select`, `checkbox` are plain Payload fields.
-- `integrations.get(payload, slug)` reads the global with `payload.db.findGlobal`, decrypts secrets and returns a typed object. Missing values are `null`. Cached per Payload instance for `cacheSeconds`; the global's `afterChange` clears the cache.
+- `integrations.get(payload, slug)` reads the global with `payload.db.findGlobal`, decrypts secrets and returns a typed object. A field never saved returns its `defaultValue` if it has one, else `null`. Cached per Payload instance for `cacheSeconds`; the global's `afterChange` clears the cache.
 - `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those fields non-null.
 - `getIntegration(payload, slug)` untyped helper, exported for code that cannot import the declaration.
 - No environment-variable fallback.

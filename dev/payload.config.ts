@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { payloadIntegrationManager } from '@dsfiguer/payload-integration-manager'
+import { integrationManager } from '@dsfiguer/payload-integration-manager'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { databaseAdapter } from './helpers/databaseAdapter.js'
 import { temporaryDirectory } from './helpers/temporaryDirectory.js'
 import { testEmailAdapter } from './helpers/testEmailAdapter.js'
+import { integrations } from './integrations.js'
 import { seed } from './seed.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -48,13 +49,7 @@ export default buildConfig({
   onInit: async (payload) => {
     await seed(payload)
   },
-  plugins: [
-    payloadIntegrationManager({
-      collections: {
-        posts: true,
-      },
-    }),
-  ],
+  plugins: [integrationManager({ integrations })],
   secret: process.env.PAYLOAD_SECRET || 'test-secret_key',
   sharp,
   typescript: {

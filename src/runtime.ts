@@ -1,0 +1,139 @@
+import type { Payload } from 'payload'
+
+import { PACKAGE_NAME } from './constants.js'
+import { decryptSecret } from './crypto.js'
+import type { IntegrationsDeclaration, IntegrationValue } from './types.js'
+
+export type ManagerState = {
+  cacheSeconds: number
+  definitions: IntegrationsDeclaration
+  disabled: boolean
+  label: string
+  slug: string
+}
+
+type CacheEntry = { expiresAt: number; values: Record<string, IntegrationValue> }
+
+type InstanceCache = { entries: Map<string, CacheEntry>; generation: number }
+
+const caches = new WeakMap<Payload, InstanceCache>()
+
+const runtimeError = (message: string): Error => new Error(`[${PACKAGE_NAME}] ${message}`)
+
+const cacheFor = (payload: Payload): InstanceCache => {
+  const existing = caches.get(payload)
+  if (existing) {
+    return existing
+  }
+  const created: InstanceCache = { entries: new Map(), generation: 0 }
+  caches.set(payload, created)
+  return created
+}
+
+export const clearCache = (payload: Payload): void => {
+  const cache = cacheFor(payload)
+  cache.generation += 1
+  cache.entries.clear()
+}
+
+export const stateKey: string = PACKAGE_NAME
+
+const isManagerState = (value: unknown): value is ManagerState =>
+  typeof value === 'object' && value !== null && 'definitions' in value && 'slug' in value
+
+const findState = (payload: Payload): ManagerState => {
+  for (const global of payload.config.globals) {
+    const candidate = global.custom?.[stateKey]
+    if (isManagerState(candidate)) {
+      return candidate
+    }
+  }
+  throw runtimeError('get: the plugin is not registered. Add integrationManager() to plugins.')
+}
+
+const normalize = (value: unknown, type: string): IntegrationValue => {
+  if (type === 'checkbox') {
+    return typeof value === 'boolean' ? value : null
+  }
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+export const readIntegration = async (
+  payload: Payload,
+  definitions: IntegrationsDeclaration,
+  slug: string,
+): Promise<Record<string, IntegrationValue>> => {
+  const state = findState(payload)
+  if (state.disabled) {
+    throw runtimeError('get: the plugin is disabled.')
+  }
+  const integration = Object.hasOwn(definitions, slug) ? definitions[slug] : undefined
+  if (!integration) {
+    throw runtimeError(
+      `get: unknown integration "${slug}". Declared: ${Object.keys(definitions).join(', ')}.`,
+    )
+  }
+
+  const cache = cacheFor(payload)
+  const cached = cache.entries.get(slug)
+  if (cached && cached.expiresAt > Date.now()) {
+    return { ...cached.values }
+  }
+
+  const generation = cache.generation
+  const stored: unknown = await payload.db.findGlobal({ slug: state.slug })
+  const section = isRecord(stored) ? stored[slug] : undefined
+  const sectionValues = isRecord(section) ? section : {}
+
+  const values: Record<string, IntegrationValue> = {}
+  for (const [fieldName, field] of Object.entries(integration.fields)) {
+    const storedValue = sectionValues[fieldName]
+    const value =
+      storedValue === undefined && field.type !== 'secret' && field.defaultValue !== undefined
+        ? field.defaultValue
+        : normalize(storedValue, field.type)
+    if (field.type === 'secret' && typeof value === 'string') {
+      const plaintext = decryptSecret(value, payload.secret)
+      if (plaintext === null) {
+        throw runtimeError(
+          `${slug}.${fieldName}: cannot decrypt. PAYLOAD_SECRET has changed since it was saved. Enter the value again on the ${state.label} page.`,
+        )
+      }
+      values[fieldName] = plaintext
+    } else {
+      values[fieldName] = value
+    }
+  }
+
+  if (state.cacheSeconds > 0 && cache.generation === generation) {
+    cache.entries.set(slug, { expiresAt: Date.now() + state.cacheSeconds * 1000, values })
+  }
+  return { ...values }
+}
+
+export const requireIntegration = async (
+  payload: Payload,
+  definitions: IntegrationsDeclaration,
+  slug: string,
+): Promise<Record<string, IntegrationValue>> => {
+  const values = await readIntegration(payload, definitions, slug)
+  const fields = definitions[slug]?.fields ?? {}
+  const missing = Object.entries(fields)
+    .filter(([fieldName, field]) => field.required === true && values[fieldName] === null)
+    .map(([fieldName]) => fieldName)
+  if (missing.length > 0) {
+    throw runtimeError(
+      `${slug}: missing required ${missing.join(', ')}. Fill them in on the ${findState(payload).label} page.`,
+    )
+  }
+  return values
+}
+
+export const getIntegration = (
+  payload: Payload,
+  slug: string,
+): Promise<Record<string, IntegrationValue>> =>
+  readIntegration(payload, findState(payload).definitions, slug)

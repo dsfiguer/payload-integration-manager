@@ -1,94 +1,170 @@
-import type { CollectionConfig, Config, Field } from 'payload'
+import { APIError, type Config, type Field, type GlobalConfig, type Tab } from 'payload'
 
-import { optionError, resolveOptions, type PayloadIntegrationManagerOptions } from './options.js'
+import { PACKAGE_NAME, SECRET_FIELD_COMPONENT_PATH, SECRET_MASK } from './constants.js'
+import { encryptSecret } from './crypto.js'
+import {
+  optionError,
+  resolveOptions,
+  type IntegrationManagerOptions,
+  type ResolvedIntegrationManagerOptions,
+} from './options.js'
+import { clearCache, stateKey, type ManagerState } from './runtime.js'
+import type { FieldDeclaration } from './types.js'
 
-export type { PayloadIntegrationManagerOptions }
+export { defineIntegrations } from './define.js'
+export { getIntegration } from './runtime.js'
+export type { IntegrationManagerOptions }
+export type {
+  CheckboxFieldDeclaration,
+  FieldDeclaration,
+  IntegrationDeclaration,
+  Integrations,
+  IntegrationsDeclaration,
+  IntegrationValues,
+  RequiredIntegrationValues,
+  SecretFieldDeclaration,
+  SelectFieldDeclaration,
+  TextFieldDeclaration,
+} from './types.js'
+export { SECRET_MASK }
 
-const itemsSlug = 'example-items'
-const clientComponentPath = '@dsfiguer/payload-integration-manager/client#BeforeDashboardClient'
-const serverComponentPath = '@dsfiguer/payload-integration-manager/rsc#BeforeDashboardServer'
+const titleCase = (name: string): string =>
+  name
+    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(' ')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
 
-const addedField = (): Field => ({
-  name: 'addedByPlugin',
+const secretField = (name: string, declaration: FieldDeclaration): Field => ({
+  name,
   type: 'text',
-  admin: { position: 'sidebar' },
+  admin: {
+    components: { Field: SECRET_FIELD_COMPONENT_PATH },
+    ...(declaration.description === undefined ? {} : { description: declaration.description }),
+  },
+  hooks: {
+    afterRead: [({ value }) => (typeof value === 'string' && value !== '' ? SECRET_MASK : null)],
+    beforeChange: [
+      ({ req, siblingDocWithLocales, value }) => {
+        const stored: unknown = siblingDocWithLocales?.[name]
+        const storedCiphertext = typeof stored === 'string' && stored !== '' ? stored : undefined
+        if (value === undefined) {
+          return storedCiphertext
+        }
+        if (value === SECRET_MASK) {
+          return storedCiphertext ?? null
+        }
+        if (value === null || value === '') {
+          return null
+        }
+        if (typeof value !== 'string') {
+          throw new APIError(
+            `[${PACKAGE_NAME}] ${name}: expected a string or null. Send the new value, null to clear it, or leave it out to keep it.`,
+            400,
+            undefined,
+            true,
+          )
+        }
+        return encryptSecret(value, req.payload.secret)
+      },
+    ],
+  },
+  label: declaration.label ?? titleCase(name),
+  localized: false,
 })
 
-const itemsCollection = (): CollectionConfig => ({
-  slug: itemsSlug,
-  fields: [{ name: 'title', type: 'text' }],
-})
+const plainField = (name: string, declaration: FieldDeclaration): Field => {
+  const label = declaration.label ?? titleCase(name)
+  const admin =
+    declaration.description === undefined ? undefined : { description: declaration.description }
+  switch (declaration.type) {
+    case 'checkbox':
+      return {
+        name,
+        type: 'checkbox',
+        ...(admin && { admin }),
+        ...(declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
+        label,
+      }
+    case 'select':
+      return {
+        name,
+        type: 'select',
+        ...(admin && { admin }),
+        ...(declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
+        label,
+        options: [...declaration.options],
+      }
+    default:
+      return {
+        name,
+        type: 'text',
+        ...(admin && { admin }),
+        ...(declaration.type === 'text' &&
+          declaration.defaultValue !== undefined && { defaultValue: declaration.defaultValue }),
+        label,
+      }
+  }
+}
 
-const payloadDefaultUsers = (config: Config): CollectionConfig | undefined =>
-  config.admin?.user || config.collections?.some(({ auth }) => auth)
-    ? undefined
-    : { slug: 'users', admin: { useAsTitle: 'email' }, auth: true, fields: [] }
+const buildTabs = (options: ResolvedIntegrationManagerOptions): Tab[] =>
+  Object.entries(options.definitions).map(([slug, integration]) => ({
+    name: slug,
+    ...(integration.description === undefined ? {} : { description: integration.description }),
+    fields: Object.entries(integration.fields).map(([fieldName, field]) =>
+      field.type === 'secret' ? secretField(fieldName, field) : plainField(fieldName, field),
+    ),
+    label: integration.label ?? slug,
+  }))
 
-export const payloadIntegrationManager =
-  (input?: PayloadIntegrationManagerOptions) =>
+const buildGlobal = (options: ResolvedIntegrationManagerOptions): GlobalConfig => {
+  const state: ManagerState = {
+    cacheSeconds: options.cacheSeconds,
+    definitions: options.definitions,
+    disabled: options.disabled,
+    label: options.label,
+    slug: options.slug,
+  }
+  return {
+    slug: options.slug,
+    access: options.access,
+    admin: { group: options.adminGroup },
+    custom: { [stateKey]: state },
+    fields: [{ type: 'tabs', tabs: buildTabs(options) }],
+    hooks: {
+      afterChange: [
+        ({ doc, req }) => {
+          clearCache(req.payload)
+          return doc
+        },
+      ],
+    },
+    label: options.label,
+  }
+}
+
+export const integrationManager =
+  (input: IntegrationManagerOptions) =>
   (config: Config): Config => {
     const options = resolveOptions(input)
-    const defaultUsers = payloadDefaultUsers(config)
-    const ownCollections = [...(config.collections ?? []), itemsCollection()]
-    const known = [...ownCollections, ...(defaultUsers ? [defaultUsers] : [])].map(
-      ({ slug }) => slug,
-    )
 
-    for (const slug of options.collections) {
-      if (!known.includes(slug)) {
-        throw optionError(
-          'collections',
-          `no collection with slug "${slug}"`,
-          `Use one of: ${known.join(', ')}.`,
-        )
-      }
-    }
-
-    const withAddedField = (collection: CollectionConfig): CollectionConfig =>
-      options.collections.includes(collection.slug)
-        ? { ...collection, fields: [...collection.fields, addedField()] }
-        : collection
-    const collections = ownCollections.map(withAddedField)
-    if (defaultUsers && options.collections.includes(defaultUsers.slug)) {
-      collections.push(withAddedField(defaultUsers))
-    }
-
-    const admin: NonNullable<Config['admin']> = {
-      ...config.admin,
-      dependencies: {
-        ...config.admin?.dependencies,
-        [clientComponentPath]: { path: clientComponentPath, type: 'component' },
-        [serverComponentPath]: { path: serverComponentPath, type: 'component' },
-      },
-    }
-
-    if (options.disabled) {
-      return { ...config, admin, collections }
+    if (config.globals?.some(({ slug }) => slug === options.slug)) {
+      throw optionError(
+        'slug',
+        `a global named "${options.slug}" already exists`,
+        'Choose another slug.',
+      )
     }
 
     return {
       ...config,
       admin: {
-        ...admin,
-        components: {
-          ...admin.components,
-          beforeDashboard: [
-            ...(admin.components?.beforeDashboard ?? []),
-            clientComponentPath,
-            serverComponentPath,
-          ],
+        ...config.admin,
+        dependencies: {
+          ...config.admin?.dependencies,
+          [SECRET_FIELD_COMPONENT_PATH]: { type: 'component', path: SECRET_FIELD_COMPONENT_PATH },
         },
       },
-      collections,
-      onInit: async (payload) => {
-        await config.onInit?.(payload)
-        const { totalDocs } = await payload.count({ collection: itemsSlug })
-        if (totalDocs === 0) {
-          await payload.create({
-            collection: itemsSlug,
-            data: { title: 'Created by payload-integration-manager' },
-          })
-        }
-      },
+      globals: [...(config.globals ?? []), buildGlobal(options)],
     }
   }
