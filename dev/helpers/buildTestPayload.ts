@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { integrationManager } from '@dsfiguer/payload-integration-manager'
 import type { IntegrationManagerOptions } from '@dsfiguer/payload-integration-manager'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { buildConfig, getPayload, type CollectionConfig, type Payload, type SanitizedConfig } from 'payload'
+import { buildConfig, BasePayload, type CollectionConfig, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 
 import { databaseAdapter } from './databaseAdapter.js'
@@ -57,5 +57,6 @@ export const buildTestConfig = (options: TestPayloadOptions = {}): Promise<Sanit
 
 export const buildTestPayload = async (options: TestPayloadOptions = {}): Promise<Payload> => {
   const config = await buildTestConfig(options)
-  return getPayload({ config, key: randomUUID() })
+  // getPayload caches one instance per process and has no `key` option before Payload 3.5x, so build each instance directly.
+  return new BasePayload().init({ config })
 }
