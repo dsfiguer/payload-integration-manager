@@ -83,6 +83,16 @@ Run `payload generate:importmap` after adding the plugin, so the admin finds the
 | `fields.<name>.label`         | `string`  | the field name, title-cased  | Field label.                                                 |
 | `fields.<name>.required`      | `boolean` | `false`                      | Not enforced on save. `require()` throws when it has no value. |
 
+## Compatibility
+
+| Payload | Database | Where |
+|---|---|---|
+| 3.49.0 | SQLite | local and CI |
+| 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite | CI |
+| 3.96.0 | SQLite | local and CI |
+| 3.96.0 | PostgreSQL, MongoDB | CI |
+| 3.96.0, fresh project | SQLite | local and CI |
+
 ## Recipes
 
 ### Read credentials in server code
