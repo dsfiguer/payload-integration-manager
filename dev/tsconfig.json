@@ -1,0 +1,28 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "isolatedDeclarations": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "allowJs": true,
+    "paths": {
+      "@payload-config": ["./payload.config.ts"],
+      "@dsfiguer/payload-integration-manager": ["../src/index.ts"],
+      "@dsfiguer/payload-integration-manager/client": ["../src/exports/client.ts"],
+      "@dsfiguer/payload-integration-manager/rsc": ["../src/exports/rsc.ts"]
+    },
+    "plugins": [{ "name": "next" }]
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.js",
+    "**/*.mjs",
+    "../src/**/*.ts",
+    "../src/**/*.tsx",
+    "../test/**/*.ts",
+    "../*.config.ts"
+  ],
+  "exclude": [".next"]
+}
