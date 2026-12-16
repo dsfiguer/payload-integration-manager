@@ -4,7 +4,7 @@ export const integrations = defineIntegrations({
   stripe: {
     description: 'Payments.',
     fields: {
-      accountId: {},
+      accountId: { label: 'Account ID' },
       secretKey: { label: 'Secret key', required: true },
       webhookSecret: { label: 'Webhook secret' },
     },

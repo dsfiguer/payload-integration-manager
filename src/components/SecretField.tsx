@@ -1,7 +1,15 @@
 'use client'
-import { Button, FieldDescription, FieldLabel, useDocumentInfo, useField } from '@payloadcms/ui'
+import {
+  Button,
+  FieldDescription,
+  FieldLabel,
+  useDocumentInfo,
+  useField,
+  useForm,
+  useFormProcessing,
+} from '@payloadcms/ui'
 import type { TextFieldClientComponent } from 'payload'
-import type { ReactElement } from 'react'
+import type { KeyboardEvent, ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SECRET_MASK } from '../constants.js'
@@ -13,6 +21,8 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const { savedDocumentData } = useDocumentInfo()
+  const { submit } = useForm()
+  const isSaving = useFormProcessing()
   const [lastInitialValue, setLastInitialValue] = useState(initialValue)
   const [lastSavedDocumentData, setLastSavedDocumentData] = useState(savedDocumentData)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -63,6 +73,19 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
     }
   }
 
+  const saveDraft = (): void => {
+    if (draft !== '' && !isSaving) {
+      void submit()
+    }
+  }
+
+  const saveOnEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      saveDraft()
+    }
+  }
+
   const removeValue = (): void => {
     setIsEditing(false)
     setDraft('')
@@ -100,11 +123,21 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
             className={styles.input}
             id={inputId}
             onChange={(event) => changeDraft(event.target.value)}
+            onKeyDown={saveOnEnter}
             placeholder="Enter a new value"
             ref={inputRef}
             type="password"
             value={draft}
           />
+          <Button
+            buttonStyle="primary"
+            disabled={draft === '' || isSaving}
+            onClick={saveDraft}
+            size="medium"
+            type="button"
+          >
+            Save
+          </Button>
           <Button buttonStyle="secondary" onClick={restoreInitial} size="medium" type="button">
             Cancel
           </Button>
