@@ -1,0 +1,61 @@
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+import { integrationManager } from '@dsfiguer/payload-integration-manager'
+import type { IntegrationManagerOptions } from '@dsfiguer/payload-integration-manager'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { buildConfig, getPayload, type CollectionConfig, type Payload, type SanitizedConfig } from 'payload'
+import sharp from 'sharp'
+
+import { databaseAdapter } from './databaseAdapter.js'
+import { temporaryDirectory } from './temporaryDirectory.js'
+import { testEmailAdapter } from './testEmailAdapter.js'
+import { integrations } from '../integrations.js'
+
+export const defaultSecret = 'test-secret_key'
+
+export type TestPayloadOptions = {
+  collections?: CollectionConfig[]
+  databaseFile?: string
+  pluginOptions?: Partial<IntegrationManagerOptions>
+  secret?: string
+}
+
+export const newDatabaseFile = (): string => `integration-${randomUUID()}.db`
+
+// Payload pushes the schema once per process for an unchanged schema, so a spec file shares one database file.
+const sharedDatabaseFile = newDatabaseFile()
+
+const withDatabaseFile = <Result>(databaseFile: string, build: () => Result): Result => {
+  const previous = process.env.DATABASE_URI
+  if (previous === undefined || previous === '') {
+    process.env.DATABASE_URI = `file:${path.join(temporaryDirectory, databaseFile)}`
+  }
+  try {
+    return build()
+  } finally {
+    if (previous === undefined) {
+      delete process.env.DATABASE_URI
+    } else {
+      process.env.DATABASE_URI = previous
+    }
+  }
+}
+
+export const buildTestConfig = (options: TestPayloadOptions = {}): Promise<SanitizedConfig> =>
+  withDatabaseFile(options.databaseFile ?? sharedDatabaseFile, () =>
+    buildConfig({
+      collections: [{ slug: 'users', auth: true, fields: [] }, ...(options.collections ?? [])],
+      db: databaseAdapter(),
+      editor: lexicalEditor(),
+      email: testEmailAdapter,
+      plugins: [integrationManager({ integrations, ...options.pluginOptions })],
+      secret: options.secret ?? defaultSecret,
+      sharp,
+    }),
+  )
+
+export const buildTestPayload = async (options: TestPayloadOptions = {}): Promise<Payload> => {
+  const config = await buildTestConfig(options)
+  return getPayload({ config, key: randomUUID() })
+}
