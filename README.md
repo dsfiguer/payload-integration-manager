@@ -62,36 +62,36 @@ Run `payload generate:importmap` after adding the plugin, so the admin finds the
 
 `integrationManager(options)`:
 
-| Option         | Type                                 | Default                                                       | Description                                                                                                                                                                    |
-| -------------- | ------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `access`       | `{ read?: Access; update?: Access }` | A logged-in user from the admin user collection (`config.admin.user`) | Who can open and save the page. Only `read` and `update` are accepted.                                                                                                  |
-| `adminGroup`   | `string`                             | `'Settings'`                                                  | Admin navigation group of the page.                                                                                                                                            |
-| `cacheSeconds` | `number`                             | `30`                                                          | Seconds `get` keeps decrypted values in memory. A save on the same server clears them at once. `0` turns the cache off.                                                       |
-| `disabled`     | `boolean`                            | `false`                                                       | `get` and `require` throw. The page, its fields and hooks stay registered, so values are still encrypted on save and the database schema and import map do not change.        |
-| `integrations` | return of `defineIntegrations()`     | required                                                      | The integrations and their fields.                                                                                                                                             |
-| `label`        | `string`                             | `'Integrations'`                                              | Page title and navigation label.                                                                                                                                               |
-| `slug`         | `string`                             | `'integrations'`                                              | Slug of the global that stores the values. Lowercase letters, digits and hyphens, starting with a letter. Changing it makes stored values unreadable (see Troubleshooting). |
+| Option         | Type                                 | Default                                                               | Description                                                                                                                                                                 |
+| -------------- | ------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access`       | `{ read?: Access; update?: Access }` | A logged-in user from the admin user collection (`config.admin.user`) | Who can open and save the page. Only `read` and `update` are accepted.                                                                                                      |
+| `adminGroup`   | `string`                             | `'Settings'`                                                          | Admin navigation group of the page.                                                                                                                                         |
+| `cacheSeconds` | `number`                             | `30`                                                                  | Seconds `get` keeps decrypted values in memory. A save on the same server clears them at once. `0` turns the cache off.                                                     |
+| `disabled`     | `boolean`                            | `false`                                                               | `get` and `require` throw. The page, its fields and hooks stay registered, so values are still encrypted on save and the database schema and import map do not change.      |
+| `integrations` | return of `defineIntegrations()`     | required                                                              | The integrations and their fields.                                                                                                                                          |
+| `label`        | `string`                             | `'Integrations'`                                                      | Page title and navigation label.                                                                                                                                            |
+| `slug`         | `string`                             | `'integrations'`                                                      | Slug of the global that stores the values. Lowercase letters, digits and hyphens, starting with a letter. Changing it makes stored values unreadable (see Troubleshooting). |
 
 `defineIntegrations({ <integration>: { ... } })`. Integration keys and field names are camelCase letters and digits, starting with a letter, at most 32 characters. `id`, `createdAt`, `updatedAt` and `globalType` cannot be integration keys.
 
-| Key                           | Type      | Default                      | Description                                                  |
-| ----------------------------- | --------- | ---------------------------- | ------------------------------------------------------------ |
-| `<integration>.description`   | `string`  | none                         | Text shown on the integration's tab.                         |
-| `<integration>.fields`        | `object`  | required                     | The keys of this integration. At least one.                  |
-| `<integration>.label`         | `string`  | the integration key          | Tab label.                                                   |
-| `fields.<name>.description`   | `string`  | none                         | Text shown under the field.                                  |
-| `fields.<name>.label`         | `string`  | the field name, title-cased  | Field label.                                                 |
-| `fields.<name>.required`      | `boolean` | `false`                      | Not enforced on save. `require()` throws when it has no value. |
+| Key                         | Type      | Default                     | Description                                                    |
+| --------------------------- | --------- | --------------------------- | -------------------------------------------------------------- |
+| `<integration>.description` | `string`  | none                        | Text shown on the integration's tab.                           |
+| `<integration>.fields`      | `object`  | required                    | The keys of this integration. At least one.                    |
+| `<integration>.label`       | `string`  | the integration key         | Tab label.                                                     |
+| `fields.<name>.description` | `string`  | none                        | Text shown under the field.                                    |
+| `fields.<name>.label`       | `string`  | the field name, title-cased | Field label.                                                   |
+| `fields.<name>.required`    | `boolean` | `false`                     | Not enforced on save. `require()` throws when it has no value. |
 
 ## Compatibility
 
-| Payload | Database | Where |
-|---|---|---|
-| 3.49.0 | SQLite | local and CI |
-| 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite | CI |
-| 3.96.0 | SQLite | local and CI |
-| 3.96.0 | PostgreSQL, MongoDB | CI |
-| 3.96.0, fresh project | SQLite | local and CI |
+| Payload                        | Database            | Where        |
+| ------------------------------ | ------------------- | ------------ |
+| 3.49.0                         | SQLite              | local and CI |
+| 3.65.0, 3.73.0, 3.83.0, 3.90.0 | SQLite              | CI           |
+| 3.96.0                         | SQLite              | local and CI |
+| 3.96.0                         | PostgreSQL, MongoDB | CI           |
+| 3.96.0, fresh project          | SQLite              | local and CI |
 
 ## Recipes
 
