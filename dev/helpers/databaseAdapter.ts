@@ -10,7 +10,13 @@ import { temporaryDirectory } from './temporaryDirectory.js'
 export const databaseAdapter = (): DatabaseAdapterObj => {
   const uri = process.env.DATABASE_URI
   if (uri?.startsWith('mongodb')) {
-    return mongooseAdapter({ url: uri })
+    return mongooseAdapter({
+      // A save in a transaction fails while MongoDB is still creating its collection or indexes.
+      afterOpenConnection: async ({ connection }) => {
+        await Promise.all(Object.values(connection.models).map((model) => model.init()))
+      },
+      url: uri,
+    })
   }
   if (uri?.startsWith('postgres')) {
     return postgresAdapter({ pool: { connectionString: uri } })
