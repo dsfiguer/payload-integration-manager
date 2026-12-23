@@ -1,8 +1,11 @@
 # payload-integration-manager spec
 
 ## 1. Name and purpose
+
 Package `@dsfiguer/payload-integration-manager`. Public repo.
 The developer declares the integrations a site uses and the keys each one needs. Clients fill them in on one admin settings page. Every value is a string and is encrypted in the database. Server code reads values with `integrations.get()` instead of environment variables.
+
+Optionally adds a Custom code page where trusted users paste third-party code, shown on the whole site or inside a page (section 10).
 
 ## 2. Config
 
@@ -28,39 +31,41 @@ const { secretKey, accountId } = await integrations.require(payload, 'stripe')
 
 Plugin options:
 
-| Option | Type | Default | What it does | Validation |
-|---|---|---|---|---|
-| `integrations` | return of `defineIntegrations` | required | The integrations and their fields | Must come from `defineIntegrations`, at least one integration |
-| `slug` | `string` | `'integrations'` | Global slug | `^[a-z][a-z0-9-]*$`; no other global with that slug |
-| `label` | `string` | `'Integrations'` | Page title and nav label | Non-empty |
-| `adminGroup` | `string` | `'Settings'` | Nav group | Non-empty |
-| `access` | `{ read?, update? }` (Payload access fns) | user from the admin user collection (`config.admin.user`) | Who can open and save the page | Functions |
-| `cacheSeconds` | `number` | `30` | How long `get` keeps decrypted values in memory. A save on this server clears it at once | Integer ≥ 0 |
-| `disabled` | `boolean` | `false` | See behaviour | Boolean |
+| Option         | Type                                      | Default                                                   | What it does                                                                             | Validation                                                    |
+| -------------- | ----------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `integrations` | return of `defineIntegrations`            | required                                                  | The integrations and their fields                                                        | Must come from `defineIntegrations`, at least one integration |
+| `slug`         | `string`                                  | `'integrations'`                                          | Global slug                                                                              | `^[a-z][a-z0-9-]*$`; no other global with that slug           |
+| `label`        | `string`                                  | `'Integrations'`                                          | Page title and nav label                                                                 | Non-empty                                                     |
+| `adminGroup`   | `string`                                  | `'Settings'`                                              | Nav group                                                                                | Non-empty                                                     |
+| `access`       | `{ read?, update? }` (Payload access fns) | user from the admin user collection (`config.admin.user`) | Who can open and save the page                                                           | Functions                                                     |
+| `cacheSeconds` | `number`                                  | `30`                                                      | How long `get` keeps decrypted values in memory. A save on this server clears it at once | Integer ≥ 0                                                   |
+| `disabled`     | `boolean`                                 | `false`                                                   | See behaviour                                                                            | Boolean                                                       |
+| `customCode`   | object                                    | not set: feature off                                      | Section 10                                                                               | Section 10                                                    |
 
 Integration (`defineIntegrations` key and value):
 
-| Key | Type | Default | Validation |
-|---|---|---|---|
-| key (slug) | `string` | required | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars, unique; not `id`, `createdAt`, `updatedAt` or `globalType` |
-| `label` | `string` | key | Non-empty |
-| `description` | `string` | none | |
-| `fields` | object of fields | required | At least one field |
+| Key           | Type             | Default  | Validation                                                                                          |
+| ------------- | ---------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| key (slug)    | `string`         | required | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars, unique; not `id`, `createdAt`, `updatedAt` or `globalType` |
+| `label`       | `string`         | key      | Non-empty                                                                                           |
+| `description` | `string`         | none     |                                                                                                     |
+| `fields`      | object of fields | required | At least one field                                                                                  |
 
 Field (an encrypted key/value; there is no type):
 
-| Key | Type | Validation |
-|---|---|---|
-| key (name) | `string` | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars |
-| `label` | `string` | Non-empty. Defaults to the key, title-cased |
-| `description` | `string` | Shown under the field |
-| `required` | `boolean` | Not enforced on save; `require()` checks it |
+| Key           | Type      | Validation                                  |
+| ------------- | --------- | ------------------------------------------- |
+| key (name)    | `string`  | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars     |
+| `label`       | `string`  | Non-empty. Defaults to the key, title-cased |
+| `description` | `string`  | Shown under the field                       |
+| `required`    | `boolean` | Not enforced on save; `require()` checks it |
 
 The generated Postgres column name for each field, `<integration>_<field>` in snake case, must be at most 63 chars.
 
 Unknown keys are rejected in the plugin options, in each integration, in each field (a `type`, `options` or `defaultValue` key is unknown) and in `access` (only `read` and `update`), with a "Did you mean" hint when one is close.
 
 ## 3. Behaviour
+
 - Adds one global (`slug`) in `adminGroup`, with a tab per integration, in declaration order. Versions and drafts off.
 - Every field is one text column holding ciphertext `v1:<keyId>:<iv>:<tag>:<data>` (AES-256-GCM, random 12-byte IV, 16-byte tag; key from `PAYLOAD_SECRET` via HKDF-SHA256 with info `payload-integration-manager:v1`; `<globalSlug>.<integration>.<field>` is authenticated as AAD, so a value copied to another field does not decrypt). Not localized.
   - Renaming the `slug` option, an integration key or a field name changes the authenticated location, so stored values stop decrypting and must be entered again.
@@ -74,7 +79,9 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
 
 ## 4. Errors
+
 Config (thrown at startup):
+
 - `[@dsfiguer/payload-integration-manager] integrations: is required. Pass the result of defineIntegrations().`
 - `[@dsfiguer/payload-integration-manager] integrations: has no integrations. Declare at least one.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>: invalid slug. Use camelCase letters and digits, starting with a letter, at most 32 characters.`
@@ -89,6 +96,7 @@ Config (thrown at startup):
 - `[@dsfiguer/payload-integration-manager] integrationManager: registered more than once. Add it to plugins once.`
 
 Runtime:
+
 - `[@dsfiguer/payload-integration-manager] get: unknown integration "<slug>". Declared: <list>.`
 - `[@dsfiguer/payload-integration-manager] <slug>.<field>: cannot decrypt. PAYLOAD_SECRET has changed since it was saved. Enter the value again on the <label> page.`
 - `[@dsfiguer/payload-integration-manager] <slug>.<field>: cannot decrypt. The stored value was changed or moved, for example by renaming the slug option. Enter the value again on the <label> page.` (the key id matches but authentication fails)
@@ -97,18 +105,23 @@ Runtime:
 - `[@dsfiguer/payload-integration-manager] integrationManager: registered more than once. Add it to plugins once.` (also thrown by `get` if two marked globals reach runtime)
 
 ## 5. Payload floor
+
 `>=3.49.0 <4`. Uses `payload.db.findGlobal`, field hooks with `siblingDocWithLocales`, client Field components and `useField`; all present at 3.49.0 (payload-researcher, 2026-12-15).
 
 ## 6. Schema
-One global. `HAS_DATABASE` on.
+
+One global, and one collection with versions when `customCode` is set. `HAS_DATABASE` on.
 
 ## 7. Admin UI
+
 One client component, `SecretField`, at `@dsfiguer/payload-integration-manager/client#SecretField`. `HAS_ADMIN_UI` on.
 
 ## 8. Outside services
+
 None.
 
 ## 9. Out of scope
+
 - Environment-variable fallback.
 - Test-connection buttons.
 - Audit log.
@@ -116,3 +129,121 @@ None.
 - Key rotation (the ciphertext format keeps a key id so it can be added later).
 - Per-tenant or per-locale credentials.
 - Built-in definitions for specific services.
+- For custom code, see 10.8.
+
+## 10. Custom code
+
+Off unless `customCode` is set. Snippets are public: not encrypted, not masked.
+
+### 10.1 Config
+
+```ts
+plugins: [
+  integrationManager({
+    integrations,
+    customCode: {
+      access: { manage: ({ req }) => req.user?.role === 'admin' },
+      placements: ['head', 'bodyStart', 'bodyEnd', 'embed'],
+    },
+  }),
+]
+```
+
+| Option                     | Type                                                     | Default                             | What it does                                                                           | Validation                                              |
+| -------------------------- | -------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `customCode.access.manage` | Payload access fn                                        | required                            | Who can create, edit, reorder, delete and see versions. Can run any script on the site | Function                                                |
+| `customCode.access.read`   | Payload access fn                                        | user from the admin user collection | Who can see snippets in the admin and pick one in a page                               | Function                                                |
+| `customCode.placements`    | array of `'head' \| 'bodyStart' \| 'bodyEnd' \| 'embed'` | required                            | The placements the site renders. The admin offers only these                           | Non-empty, known values, no repeats                     |
+| `customCode.slug`          | `string`                                                 | `'custom-code'`                     | Collection slug                                                                        | `^[a-z][a-z0-9-]*$`; no other collection with that slug |
+
+Unknown keys are rejected with the same "Did you mean" hint as the other options.
+
+### 10.2 Collection
+
+In `adminGroup`, labelled "Custom code". List order is run order (`orderable: true`). Versions on, 25 per snippet, no drafts. Not localized.
+
+| Field       | Type       | Rule                                                                                                                                                    |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | text       | Required. Title in lists                                                                                                                                |
+| `enabled`   | checkbox   | Default on. Off: rendered nowhere                                                                                                                       |
+| `placement` | select     | Required. "Head", "Start of body", "End of body", "Inside a page". The database enum always holds all four, so changing `placements` needs no migration |
+| `code`      | code, HTML | Required. Description: "Visitors can see this code. Never paste a secret key here."                                                                     |
+
+- A saved snippet cannot move between "Inside a page" and the other placements, because pages may use it. The other three are interchangeable.
+- Head code may hold only `script`, `style`, `link`, `meta` and `noscript`, with no `on...` attributes. Anything else is refused on save, because browsers end `<head>` at the first other tag and React drops `on...` attributes.
+
+### 10.3 Site-wide snippets
+
+From `@dsfiguer/payload-integration-manager/rsc`, in the site's root layout:
+
+```tsx
+<html>
+  <head>
+    <CustomCode payload={payload} placement="head" />
+  </head>
+  <body>
+    <CustomCode payload={payload} placement="bodyStart" />
+    {children}
+    <CustomCode payload={payload} placement="bodyEnd" />
+  </body>
+</html>
+```
+
+- Async server component. Renders enabled snippets of that placement in list order. One database query per request for all placements and embeds. Reads with `overrideAccess: true`, since visitors must get the code.
+- Code is parsed with `parse5` (new runtime dependency, server only). Head code becomes React elements in the pasted order; `script` elements carry an empty `itemprop`, which stops React moving `async` scripts to the front. Body code is written back as balanced HTML, so an unclosed tag or comment cannot swallow the rest of the page.
+- Scripts run once per full page load, not again on in-site navigation.
+
+### 10.4 Embeds inside a page
+
+Code lives on the Custom code page. Page editors only choose a snippet, so only `access.manage` users can add scripts, and one snippet can be reused on many pages.
+
+```ts
+{ name: 'layout', type: 'blocks', blocks: [customCodeBlock()] }
+```
+
+- `customCodeBlock({ slug?, relationTo? })`, from the main entry. Defaults `'customCode'` and `'custom-code'`; `relationTo` must match `customCode.slug`. One required relationship field, `snippet`, listing only "Inside a page" snippets. Works in `blocks` fields and in Lexical's `BlocksFeature`.
+- `<CustomCodeEmbed payload={payload} snippet={block.snippet} />`, from `/rsc`, takes an id or a populated snippet. Renders nothing when the snippet is off or deleted.
+- On a full page load the browser runs the scripts. After in-site navigation a client component runs them again, in order, waiting for each external script that is not `async`.
+
+### 10.5 Refresh after a save
+
+Create, update, reorder and delete call `revalidatePath('/', 'layout')` inside Next's `after()`, so static pages rebuild once the save has committed. Outside a Next request (scripts, jobs) this is skipped; pages update at their next revalidation or build.
+
+### 10.6 `disabled: true`
+
+The collection, its fields and hooks stay registered. `CustomCode` and `CustomCodeEmbed` render nothing.
+
+### 10.7 Errors
+
+Config, each prefixed `[@dsfiguer/payload-integration-manager] `:
+
+- `customCode.access.manage: is required. Pass a Payload access function that says who can add scripts to the site.`
+- `customCode.access.<name>: expected a function, received <kind>. Pass a Payload access function.`
+- `customCode.placements: is required. List the placements your site renders: head, bodyStart, bodyEnd, embed.` (also when empty)
+- `customCode.placements: unknown placement "<value>". Valid placements: head, bodyStart, bodyEnd, embed.`
+- `customCode.placements: "<value>" is listed twice. List it once.`
+- `customCode.slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`
+- `customCode.slug: a collection named "<slug>" already exists. Choose another slug.`
+
+On save, shown on the field without the prefix:
+
+- `Head code cannot contain <tag>. Use only script, style, link, meta and noscript, or choose a body placement.`
+- `Head code cannot use the <attribute> attribute. Choose a body placement.`
+- `A snippet cannot move to or from "Inside a page". Create a new snippet instead.`
+- `The site does not render this placement.` (not in `placements`)
+
+Runtime, prefixed:
+
+- `CustomCode: customCode is not set. Add it to integrationManager().` (also `CustomCodeEmbed`)
+- `CustomCode: placement "<value>" is not in customCode.placements. Add it.` (`CustomCodeEmbed` checks `embed`)
+
+### 10.8 Limits, stated in the README
+
+- A snippet can do anything the site's own scripts can. When the admin is on the same domain, that includes acting as a logged-in admin who visits the site.
+- The plugin cannot tell whether a listed placement is really in the layout.
+- Not included: cookie consent, choosing pages for a site-wide snippet, CSP nonces, front ends that run apart from Payload, undoing what an embed's script did after the visitor leaves the page.
+- Code that uses `document.write` or waits for the page's load event does not work after in-site navigation.
+
+### 10.9 Checked in a prototype
+
+Payload 3.96.0, Next 16.4.6, React 19.2.9, 2026-12-22: head, body and embed scripts ran once each on a full load; embeds ran again after in-site navigation, in order; `itemprop` kept head order; an unclosed comment did not leak; a static page showed a new snippet on the first request after the save. Older versions are covered by the compatibility run. `orderable` is marked experimental in Payload 3.49.0.
