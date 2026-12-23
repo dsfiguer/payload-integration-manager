@@ -38,7 +38,15 @@ const secretField = (location: string, name: string, declaration: FieldDeclarati
   name,
   type: 'text',
   admin: {
-    components: { Field: SECRET_FIELD_COMPONENT_PATH },
+    components: {
+      Field:
+        declaration.variable === undefined
+          ? SECRET_FIELD_COMPONENT_PATH
+          : {
+              clientProps: { variable: declaration.variable },
+              path: SECRET_FIELD_COMPONENT_PATH,
+            },
+    },
     ...(declaration.description === undefined ? {} : { description: declaration.description }),
   },
   hooks: {

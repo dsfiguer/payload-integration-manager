@@ -94,7 +94,8 @@ const optionNames = [
 const MAX_NAME_LENGTH = 32
 const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
-const fieldKeys = ['label', 'description', 'required']
+const variableName = /^[A-Za-z_][A-Za-z0-9_]*$/
+const fieldKeys = ['label', 'description', 'required', 'variable']
 const integrationKeys = ['label', 'description', 'fields']
 const accessNames = ['read', 'update'] as const
 const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
@@ -121,11 +122,11 @@ const validateField = (path: string, field: unknown): void => {
     throw optionError(
       path,
       `expected an object, received ${kindOf(field)}`,
-      'Pass { label?, description?, required? }.',
+      'Pass { label?, description?, required?, variable? }.',
     )
   }
   rejectUnknownKeys(path, field, fieldKeys)
-  const { description, label, required } = field
+  const { description, label, required, variable } = field
   if (label !== undefined && !isNonEmptyString(label)) {
     throw optionError(
       `${path}.label`,
@@ -145,6 +146,16 @@ const validateField = (path: string, field: unknown): void => {
       `${path}.required`,
       `expected a boolean, received ${kindOf(required)}`,
       'Pass true or false.',
+    )
+  }
+  if (variable !== undefined && (typeof variable !== 'string' || !variableName.test(variable))) {
+    throw optionError(
+      `${path}.variable`,
+      // A string is not repeated, because it may be the secret itself.
+      typeof variable === 'string'
+        ? 'invalid name'
+        : `expected a string, received ${kindOf(variable)}`,
+      "Pass the variable's name, not its value: letters, digits and underscores, such as STRIPE_SECRET_KEY.",
     )
   }
 }

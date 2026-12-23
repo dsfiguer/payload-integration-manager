@@ -8,15 +8,22 @@ import {
   useForm,
   useFormProcessing,
 } from '@payloadcms/ui'
-import type { TextFieldClientComponent } from 'payload'
-import type { KeyboardEvent, ReactElement } from 'react'
+import type { TextFieldClientProps } from 'payload'
+import type { ComponentType, KeyboardEvent, ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SECRET_MASK } from '../constants.js'
 
 import styles from './SecretField.module.css'
 
-export const SecretField: TextFieldClientComponent = ({ field, path, readOnly }): ReactElement => {
+export type SecretFieldProps = TextFieldClientProps & { variable?: string }
+
+export const SecretField: ComponentType<SecretFieldProps> = ({
+  field,
+  path,
+  readOnly,
+  variable,
+}): ReactElement => {
   const { initialValue, setValue, value } = useField<null | string>({ path })
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -30,6 +37,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
   const wasSet = initialValue === SECRET_MASK
   const isRemovalPending = !isEditing && wasSet && value === null
   const inputId = `field-${path.replace(/\./g, '__')}`
+  const variableId = variable === undefined ? undefined : `${inputId}-variable`
 
   // Payload replaces savedDocumentData with the saved document after every save, even when this
   // field's value did not change.
@@ -96,10 +104,18 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
 
   return (
     <div className={`field-type ${styles.wrapper}`}>
-      <FieldLabel htmlFor={inputId} label={field.label} path={path} required={field.required} />
+      <div className={styles.heading}>
+        <FieldLabel htmlFor={inputId} label={field.label} path={path} required={field.required} />
+        {variable === undefined ? null : (
+          <code className={styles.variable} id={variableId}>
+            {variable}
+          </code>
+        )}
+      </div>
       <div className={styles.row}>
         {isEditing ? (
           <input
+            aria-describedby={variableId}
             autoComplete="new-password"
             className={styles.box}
             id={inputId}
@@ -112,6 +128,7 @@ export const SecretField: TextFieldClientComponent = ({ field, path, readOnly })
           />
         ) : (
           <output
+            aria-describedby={variableId}
             aria-live="polite"
             className={`${styles.box} ${styles.display} ${isRemovalPending ? styles.pending : ''}`}
             id={inputId}

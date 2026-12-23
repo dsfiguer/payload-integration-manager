@@ -45,7 +45,17 @@ describe('option validation', () => {
       [
         'unknown key in a field',
         () => apply({ integrations: declare({ stripe: { fields: { secretKey: { requierd: true } } } }) }),
-        `${prefix} integrations.stripe.fields.secretKey.requierd: unknown key. Did you mean "required"? Valid keys: label, description, required.`,
+        `${prefix} integrations.stripe.fields.secretKey.requierd: unknown key. Did you mean "required"? Valid keys: label, description, required, variable.`,
+      ],
+      [
+        'invalid variable name, without repeating what may be a secret',
+        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { variable: 'sk-live-abc123' } } } }) }),
+        `${prefix} integrations.stripe.fields.secretKey.variable: invalid name. Pass the variable's name, not its value: letters, digits and underscores, such as STRIPE_SECRET_KEY.`,
+      ],
+      [
+        'variable that is not a string',
+        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { variable: 5 } } } }) }),
+        `${prefix} integrations.stripe.fields.secretKey.variable: expected a string, received number. Pass the variable's name, not its value: letters, digits and underscores, such as STRIPE_SECRET_KEY.`,
       ],
       [
         'missing integrations',

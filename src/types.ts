@@ -7,6 +7,12 @@ export type FieldDeclaration = {
   label?: string
   /** Not enforced on save. `require()` throws when a required field has no value. */
   required?: boolean
+  /**
+   * Name of the variable in the service's documentation, such as `'STRIPE_SECRET_KEY'`. Shown next
+   * to the label, so pass the name, never the value. The plugin does not read environment
+   * variables. Default: none.
+   */
+  variable?: string
 }
 
 export type IntegrationDeclaration = {

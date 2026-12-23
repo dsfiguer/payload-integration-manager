@@ -19,8 +19,10 @@ const openStripe = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Stripe', exact: true }).click()
 }
 
-const secretKeyRow = (page: Page) =>
-  page.locator('div.field-type').filter({ has: page.locator('#field-stripe__secretKey') }).last()
+const stripeRow = (page: Page, field: string) =>
+  page.locator('div.field-type').filter({ has: page.locator(`#field-stripe__${field}`) }).last()
+
+const secretKeyRow = (page: Page) => stripeRow(page, 'secretKey')
 
 const saveGlobal = async (page: Page): Promise<void> => {
   const saved = page.waitForResponse(
@@ -86,6 +88,23 @@ test.describe('SecretField', () => {
     await page.getByRole('button', { name: 'Stripe', exact: true }).click()
     row = secretKeyRow(page)
     await expect(row.getByText('Not set', { exact: true })).toBeVisible()
+  })
+
+  test('shows the variable name next to the label, and nothing extra when it is not set', async ({
+    page,
+  }) => {
+    await openStripe(page)
+    const row = secretKeyRow(page)
+    await expect(row.getByText('Secret key', { exact: true })).toBeVisible()
+    await expect(row.locator('code')).toHaveText('STRIPE_SECRET_KEY')
+    await expect(row.locator('code')).toBeVisible()
+    await expect(page.locator('#field-stripe__secretKey')).toHaveAccessibleDescription('STRIPE_SECRET_KEY')
+    await row.getByRole('button', { name: 'Edit' }).click()
+    await expect(row.locator('input[type="password"]')).toHaveAccessibleDescription('STRIPE_SECRET_KEY')
+
+    const rowWithoutVariable = stripeRow(page, 'accountId')
+    await expect(rowWithoutVariable.getByText('Account ID', { exact: true })).toBeVisible()
+    await expect(rowWithoutVariable.locator('code')).toHaveCount(0)
   })
 })
 

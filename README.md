@@ -75,14 +75,15 @@ Run `payload generate:importmap` after adding the plugin, so the admin finds the
 
 `defineIntegrations({ <integration>: { ... } })`. Integration keys and field names are camelCase letters and digits, starting with a letter, at most 32 characters. `id`, `createdAt`, `updatedAt` and `globalType` cannot be integration keys.
 
-| Key                         | Type      | Default                     | Description                                                    |
-| --------------------------- | --------- | --------------------------- | -------------------------------------------------------------- |
-| `<integration>.description` | `string`  | none                        | Text shown on the integration's tab.                           |
-| `<integration>.fields`      | `object`  | required                    | The keys of this integration. At least one.                    |
-| `<integration>.label`       | `string`  | the integration key         | Tab label.                                                     |
-| `fields.<name>.description` | `string`  | none                        | Text shown under the field.                                    |
-| `fields.<name>.label`       | `string`  | the field name, title-cased | Field label.                                                   |
-| `fields.<name>.required`    | `boolean` | `false`                     | Not enforced on save. `require()` throws when it has no value. |
+| Key                         | Type      | Default                     | Description                                                                                                                                                                                       |
+| --------------------------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<integration>.description` | `string`  | none                        | Text shown on the integration's tab.                                                                                                                                                              |
+| `<integration>.fields`      | `object`  | required                    | The keys of this integration. At least one.                                                                                                                                                       |
+| `<integration>.label`       | `string`  | the integration key         | Tab label.                                                                                                                                                                                        |
+| `fields.<name>.description` | `string`  | none                        | Text shown under the field.                                                                                                                                                                       |
+| `fields.<name>.label`       | `string`  | the field name, title-cased | Field label.                                                                                                                                                                                      |
+| `fields.<name>.required`    | `boolean` | `false`                     | Not enforced on save. `require()` throws when it has no value.                                                                                                                                    |
+| `fields.<name>.variable`    | `string`  | none                        | Name of the variable in the service's documentation, shown next to the label. See [Show the variable name from a service's documentation](#show-the-variable-name-from-a-services-documentation). |
 
 `customCode`:
 
@@ -124,15 +125,15 @@ export const integrations = defineIntegrations({
     description: 'Payments.',
     fields: {
       accountId: { label: 'Account ID' },
-      secretKey: { label: 'Secret key', required: true },
-      webhookSecret: { label: 'Webhook secret' },
+      secretKey: { label: 'Secret key', required: true, variable: 'STRIPE_SECRET_KEY' },
+      webhookSecret: { label: 'Webhook secret', variable: 'STRIPE_WEBHOOK_SECRET' },
     },
     label: 'Stripe',
   },
   mailchimp: {
     description: 'Newsletter signup.',
     fields: {
-      apiKey: { label: 'API key', required: true },
+      apiKey: { label: 'API key', required: true, variable: 'MAILCHIMP_API_KEY' },
       serverPrefix: { label: 'Server prefix' },
     },
     label: 'Mailchimp',
@@ -156,6 +157,18 @@ const newsletterKey = mailchimp.apiKey
 Use `get` when the code can run without the integration, and `require` when it cannot. Code that cannot import the declaration can call `getIntegration(payload, slug)` from the package; it returns the same values without the field types.
 
 There is no fallback to environment variables.
+
+### Show the variable name from a service's documentation
+
+Setup guides often call a key `STRIPE_SECRET_KEY`, while the admin shows a label such as "Secret key". Set `variable` on a field to show both. From `dev/integrations.ts`:
+
+```ts
+secretKey: { label: 'Secret key', required: true, variable: 'STRIPE_SECRET_KEY' },
+```
+
+The name is only shown. The plugin does not read an environment variable with that name, and does not work the name out from the field name.
+
+Pass the name in quotes, never `process.env.STRIPE_SECRET_KEY`. That would pass the secret itself, and the admin would show it.
 
 ### Custom access
 

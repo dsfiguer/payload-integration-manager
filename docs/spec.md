@@ -53,12 +53,13 @@ Integration (`defineIntegrations` key and value):
 
 Field (an encrypted key/value; there is no type):
 
-| Key           | Type      | Validation                                  |
-| ------------- | --------- | ------------------------------------------- |
-| key (name)    | `string`  | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars     |
-| `label`       | `string`  | Non-empty. Defaults to the key, title-cased |
-| `description` | `string`  | Shown under the field                       |
-| `required`    | `boolean` | Not enforced on save; `require()` checks it |
+| Key           | Type      | Validation                                          |
+| ------------- | --------- | --------------------------------------------------- |
+| key (name)    | `string`  | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars             |
+| `label`       | `string`  | Non-empty. Defaults to the key, title-cased         |
+| `description` | `string`  | Shown under the field                               |
+| `required`    | `boolean` | Not enforced on save; `require()` checks it         |
+| `variable`    | `string`  | `^[A-Za-z_][A-Za-z0-9_]*$`. Shown next to the label |
 
 The generated Postgres column name for each field, `<integration>_<field>` in snake case, must be at most 63 chars.
 
@@ -75,6 +76,7 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 - `integrations.get(payload, slug)` reads the global with `payload.db.findGlobal`, decrypts every value and returns an object with `string | null` per key (`null` when not set). Cached per Payload instance for `cacheSeconds`; the global's `afterChange` clears the cache. `afterChange` runs before the transaction commits, so a read that starts within 2 seconds after a save is returned but not cached.
 - `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those keys as `string`.
 - `getIntegration(payload, slug)` untyped helper, exported for code that cannot import the declaration.
+- `variable` is the name the service's documentation uses, such as `STRIPE_SECRET_KEY`. The admin shows it in small monospace text next to the label, which stays the main text. Display only: never derived from the keys, and never read from the environment. Without it, only the label shows.
 - No environment-variable fallback.
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
 
@@ -88,7 +90,8 @@ Config (thrown at startup):
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>: "<slug>" is a field Payload adds to every global. Choose another slug. Reserved: id, createdAt, updatedAt, globalType.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields: has no fields. Declare at least one.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: invalid name. Use camelCase letters and digits, starting with a letter, at most 32 characters.`
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.` (also on `integrations.<slug>.<key>` and `access.<key>`; a field's valid keys are label, description, required)
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.` (also on `integrations.<slug>.<key>` and `access.<key>`; a field's valid keys are label, description, required, variable)
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.variable: invalid name. Pass the variable's name, not its value: letters, digits and underscores, such as STRIPE_SECRET_KEY.` (never repeats the string, which may be a secret; for other types the problem is `expected a string, received <kind>`)
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: database name "<name>" is longer than 63 characters. Use a shorter slug or field name.`
 - `[@dsfiguer/payload-integration-manager] slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`
 - `[@dsfiguer/payload-integration-manager] slug: a global named "<slug>" already exists. Choose another slug.`
