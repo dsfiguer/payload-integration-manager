@@ -176,6 +176,8 @@ integrationManager({
 
 ### Custom code
 
+![A chat snippet on the Custom code page, placed at the end of the body](https://raw.githubusercontent.com/dsfiguer/payload-integration-manager/main/docs/custom-code.jpg)
+
 `customCode` adds a Custom code page to the admin. Trusted users paste code from other services there, such as an analytics tag or a chat widget, and the site renders it. The feature is off until you set the option.
 
 **Give `manage` only to people you trust with full admin access.** A snippet can do anything the site's own scripts can. When the admin is on the same domain as the site, as in the setup below, a snippet can act as a logged-in admin who visits the site.
