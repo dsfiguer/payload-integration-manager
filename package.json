@@ -1,7 +1,7 @@
 {
   "name": "@dsfiguer/payload-integration-manager",
   "version": "0.1.0",
-  "description": "A Payload CMS plugin.",
+  "description": "Payload CMS plugin: editors save API keys on one admin page, encrypted at rest, and trusted users can add third-party code to the site.",
   "keywords": [
     "payload",
     "payload-plugin",
