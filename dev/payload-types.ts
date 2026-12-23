@@ -68,7 +68,9 @@ export interface Config {
   blocks: {};
   collections: {
     posts: Post;
+    pages: Page;
     media: Media;
+    'custom-code': CustomCode;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -78,7 +80,9 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     posts: PostsSelect<false> | PostsSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'custom-code': CustomCodeSelect<false> | CustomCodeSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -129,6 +133,45 @@ export interface UserAuthOperations {
  */
 export interface Post {
   id: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  title: string;
+  slug: string;
+  layout?: CustomCodeBlock[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CustomCodeBlock".
+ */
+export interface CustomCodeBlock {
+  snippet: number | CustomCode;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'customCode';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-code".
+ */
+export interface CustomCode {
+  id: number;
+  _order?: string | null;
+  name: string;
+  enabled?: boolean | null;
+  placement: 'head' | 'bodyStart' | 'bodyEnd' | 'embed';
+  /**
+   * Visitors can see this code. Never paste a secret key here.
+   */
+  code: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -205,8 +248,16 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'custom-code';
+        value: number | CustomCode;
       } | null)
     | ({
         relationTo: 'users';
@@ -264,6 +315,30 @@ export interface PostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  layout?:
+    | T
+    | {
+        customCode?: T | CustomCodeBlockSelect<T>;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CustomCodeBlock_select".
+ */
+export interface CustomCodeBlockSelect<T extends boolean = true> {
+  snippet?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -278,6 +353,19 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom-code_select".
+ */
+export interface CustomCodeSelect<T extends boolean = true> {
+  _order?: T;
+  name?: T;
+  enabled?: T;
+  placement?: T;
+  code?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

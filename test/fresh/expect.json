@@ -1,1 +1,1 @@
-{ "accessIncludes": ["integrations"] }
+{ "accessIncludes": ["integrations", "custom-code"] }

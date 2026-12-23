@@ -31,7 +31,7 @@ describe('option validation', () => {
       [
         'unknown option with suggestion',
         () => apply(withValid({ cacheSecond: 5 })),
-        `${prefix} cacheSecond: unknown option. Did you mean "cacheSeconds"? Valid options: access, adminGroup, cacheSeconds, disabled, integrations, label, slug.`,
+        `${prefix} cacheSecond: unknown option. Did you mean "cacheSeconds"? Valid options: access, adminGroup, cacheSeconds, customCode, disabled, integrations, label, slug.`,
       ],
       [
         'unknown key in a field',

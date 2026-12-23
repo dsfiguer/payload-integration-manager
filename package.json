@@ -101,7 +101,16 @@
     "vitest": "4.0.18"
   },
   "peerDependencies": {
+    "next": ">=15.2.0",
     "payload": ">=3.49.0 <4",
     "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "parse5": "^8.0.0"
   }
 }

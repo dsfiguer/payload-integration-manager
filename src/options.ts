@@ -1,11 +1,25 @@
 import type { Access } from 'payload'
 
-import { PACKAGE_NAME } from './constants.js'
+import {
+  resolveCustomCode,
+  type CustomCodeOptions,
+  type ResolvedCustomCodeOptions,
+} from './customCode/options.js'
 import {
   INTEGRATIONS_BRAND,
   type IntegrationsDeclaration,
   type IntegrationsHandle,
 } from './types.js'
+import {
+  isPlainObject,
+  kindOf,
+  optionError,
+  rejectUnknownKeys,
+  resolveAccess,
+  slugPattern,
+} from './validation.js'
+
+export { optionError }
 
 export type IntegrationManagerOptions = {
   /**
@@ -22,7 +36,12 @@ export type IntegrationManagerOptions = {
    */
   cacheSeconds?: number
   /**
-   * Turns the plugin's behaviour off: `get` and `require` throw. The global, its fields, hooks and
+   * Adds the Custom code page, where trusted users paste third-party code that the site renders.
+   * Default: not set, the feature is off.
+   */
+  customCode?: CustomCodeOptions
+  /**
+   * Turns the plugin's behaviour off: `get` and `require` throw, and custom code is not rendered. The global, its fields, hooks and
    * admin components stay registered, so values are still encrypted on save and the database
    * schema and the import map do not change. Default: `false`.
    */
@@ -46,14 +65,12 @@ export type ResolvedIntegrationManagerOptions = {
   access: { read: Access; update: Access }
   adminGroup: string
   cacheSeconds: number
+  customCode: ResolvedCustomCodeOptions | undefined
   definitions: IntegrationsDeclaration
   disabled: boolean
   label: string
   slug: string
 }
-
-export const optionError = (option: string, problem: string, fix: string): Error =>
-  new Error(`[${PACKAGE_NAME}] ${option}: ${problem}.${fix === '' ? '' : ` ${fix}`}`)
 
 const defaults = {
   adminGroup: 'Settings',
@@ -67,6 +84,7 @@ const optionNames = [
   'access',
   'adminGroup',
   'cacheSeconds',
+  'customCode',
   'disabled',
   'integrations',
   'label',
@@ -76,56 +94,17 @@ const optionNames = [
 const MAX_NAME_LENGTH = 32
 const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
-const globalSlugPattern = /^[a-z][a-z0-9-]*$/
 const fieldKeys = ['label', 'description', 'required']
 const integrationKeys = ['label', 'description', 'fields']
 const accessNames = ['read', 'update'] as const
 const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
 
-const editDistance = (from: string, to: string): number => {
-  let previous = Array.from({ length: to.length + 1 }, (_, index) => index)
-  for (let row = 1; row <= from.length; row++) {
-    const current = [row]
-    for (let column = 1; column <= to.length; column++) {
-      const substitution = (previous[column - 1] ?? 0) + (from[row - 1] === to[column - 1] ? 0 : 1)
-      current.push(
-        Math.min((previous[column] ?? 0) + 1, (current[column - 1] ?? 0) + 1, substitution),
-      )
-    }
-    previous = current
-  }
-  return previous[to.length] ?? 0
-}
-
-const rejectUnknownKeys = (path: string, input: object, validNames: readonly string[]): void => {
-  for (const name of Object.keys(input)) {
-    if (!validNames.includes(name)) {
-      const closest = validNames.find((validName) => editDistance(name, validName) <= 2)
-      const valid = `Valid ${path === '' ? 'options' : 'keys'}: ${validNames.join(', ')}.`
-      throw optionError(
-        path === '' ? name : `${path}.${name}`,
-        path === '' ? 'unknown option' : 'unknown key',
-        closest ? `Did you mean "${closest}"? ${valid}` : valid,
-      )
-    }
-  }
-}
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const kindOf = (value: unknown): string => {
-  if (value === null) {
-    return 'null'
-  }
-  if (Array.isArray(value)) {
-    return 'array'
-  }
-  return typeof value
-}
-
 const describeReceived = (value: unknown): string =>
-  typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' ? String(value) : kindOf(value)
+  typeof value === 'string'
+    ? JSON.stringify(value)
+    : typeof value === 'number'
+      ? String(value)
+      : kindOf(value)
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== ''
@@ -244,8 +223,10 @@ const toSnakeCase = (value: string): string => {
     return value.toLowerCase()
   }
   return value
-    .replaceAll(/(.)([A-Z]+)/g, (_match, previous: string, capitals: string) =>
-      `${previous}_${capitals.toLowerCase().split('').join('_')}`,
+    .replaceAll(
+      /(.)([A-Z]+)/g,
+      (_match, previous: string, capitals: string) =>
+        `${previous}_${capitals.toLowerCase().split('').join('_')}`,
     )
     .toLowerCase()
 }
@@ -263,40 +244,6 @@ const validateDatabaseNames = (definitions: IntegrationsDeclaration): void => {
       }
     }
   }
-}
-
-const requireAdminUser: Access = ({ req }) =>
-  req.user !== null && req.user !== undefined && req.user.collection === req.payload.config.admin.user
-
-const resolveAccess = (
-  access: IntegrationManagerOptions['access'],
-): ResolvedIntegrationManagerOptions['access'] => {
-  if (access !== undefined && !isPlainObject(access)) {
-    throw optionError(
-      'access',
-      `expected an object, received ${kindOf(access)}`,
-      'Pass { read, update } or leave it out.',
-    )
-  }
-  if (access !== undefined) {
-    rejectUnknownKeys('access', access, accessNames)
-  }
-  const resolved = { read: requireAdminUser, update: requireAdminUser }
-  for (const name of accessNames) {
-    const candidate = access?.[name]
-    if (candidate === undefined) {
-      continue
-    }
-    if (typeof candidate !== 'function') {
-      throw optionError(
-        `access.${name}`,
-        `expected a function, received ${kindOf(candidate)}`,
-        'Pass a Payload access function.',
-      )
-    }
-    resolved[name] = candidate
-  }
-  return resolved
 }
 
 const resolveText = (name: 'adminGroup' | 'label', value: unknown): string => {
@@ -325,6 +272,7 @@ export const resolveOptions = (
     access,
     adminGroup = defaults.adminGroup,
     cacheSeconds = defaults.cacheSeconds,
+    customCode,
     disabled = defaults.disabled,
     integrations,
     label = defaults.label,
@@ -333,7 +281,7 @@ export const resolveOptions = (
 
   const definitions = validateIntegrations(integrations)
 
-  if (typeof slug !== 'string' || !globalSlugPattern.test(slug)) {
+  if (typeof slug !== 'string' || !slugPattern.test(slug)) {
     throw optionError(
       'slug',
       'invalid',
@@ -342,7 +290,12 @@ export const resolveOptions = (
   }
   const resolvedLabel = resolveText('label', label)
   const resolvedAdminGroup = resolveText('adminGroup', adminGroup)
-  const resolvedAccess = resolveAccess(access)
+  const resolvedAccess = resolveAccess(
+    'access',
+    access,
+    accessNames,
+    'Pass { read, update } or leave it out.',
+  )
   if (typeof cacheSeconds !== 'number' || !Number.isInteger(cacheSeconds) || cacheSeconds < 0) {
     throw optionError(
       'cacheSeconds',
@@ -357,12 +310,14 @@ export const resolveOptions = (
       'Pass true or false.',
     )
   }
+  const resolvedCustomCode = customCode === undefined ? undefined : resolveCustomCode(customCode)
   validateDatabaseNames(definitions)
 
   return {
     access: resolvedAccess,
     adminGroup: resolvedAdminGroup,
     cacheSeconds,
+    customCode: resolvedCustomCode,
     definitions,
     disabled,
     label: resolvedLabel,

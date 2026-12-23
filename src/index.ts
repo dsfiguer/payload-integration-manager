@@ -2,20 +2,18 @@ import { APIError, type Config, type Field, type GlobalConfig, type Tab } from '
 
 import { PACKAGE_NAME, SECRET_FIELD_COMPONENT_PATH, SECRET_MASK } from './constants.js'
 import { encryptSecret, secretLocation } from './crypto.js'
+import { buildCustomCodeCollection } from './customCode/collection.js'
 import {
   optionError,
   resolveOptions,
   type IntegrationManagerOptions,
   type ResolvedIntegrationManagerOptions,
 } from './options.js'
-import {
-  clearCache,
-  isManagerState,
-  stateKey,
-  type ManagerState,
-} from './runtime.js'
+import { clearCache, isManagerState, stateKey, type ManagerState } from './runtime.js'
 import type { FieldDeclaration } from './types.js'
 
+export { customCodeBlock, type CustomCodeBlockOptions } from './customCode/block.js'
+export type { CustomCodeOptions, CustomCodePlacement } from './customCode/options.js'
 export { defineIntegrations } from './define.js'
 export { getIntegration } from './runtime.js'
 export type { IntegrationManagerOptions }
@@ -116,7 +114,11 @@ export const integrationManager =
     const options = resolveOptions(input)
 
     if (config.globals?.some((global) => isManagerState(global.custom?.[stateKey]))) {
-      throw optionError('integrationManager', 'registered more than once', 'Add it to plugins once.')
+      throw optionError(
+        'integrationManager',
+        'registered more than once',
+        'Add it to plugins once.',
+      )
     }
 
     if (config.globals?.some(({ slug }) => slug === options.slug)) {
@@ -127,8 +129,25 @@ export const integrationManager =
       )
     }
 
+    const { customCode } = options
+    if (customCode && config.collections?.some(({ slug }) => slug === customCode.slug)) {
+      throw optionError(
+        'customCode.slug',
+        `a collection named "${customCode.slug}" already exists`,
+        'Choose another slug.',
+      )
+    }
+
     return {
       ...config,
+      ...(customCode
+        ? {
+            collections: [
+              ...(config.collections ?? []),
+              buildCustomCodeCollection(customCode, options),
+            ],
+          }
+        : {}),
       admin: {
         ...config.admin,
         dependencies: {

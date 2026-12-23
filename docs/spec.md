@@ -170,6 +170,7 @@ In `adminGroup`, labelled "Custom code". List order is run order (`orderable: tr
 | `code`      | code, HTML | Required. Description: "Visitors can see this code. Never paste a secret key here."                                                                     |
 
 - A saved snippet cannot move between "Inside a page" and the other placements, because pages may use it. The other three are interchangeable.
+- A snippet whose placement was later removed from `placements` can still be edited, reordered and turned off.
 - Head code may hold only `script`, `style`, `link`, `meta` and `noscript`, with no `on...` attributes. Anything else is refused on save, because browsers end `<head>` at the first other tag and React drops `on...` attributes.
 
 ### 10.3 Site-wide snippets
@@ -190,8 +191,8 @@ From `@dsfiguer/payload-integration-manager/rsc`, in the site's root layout:
 ```
 
 - Async server component. Renders enabled snippets of that placement in list order. One database query per request for all placements and embeds. Reads with `overrideAccess: true`, since visitors must get the code.
-- Code is parsed with `parse5` (new runtime dependency, server only). Head code becomes React elements in the pasted order; `script` elements carry an empty `itemprop`, which stops React moving `async` scripts to the front. Body code is written back as balanced HTML, so an unclosed tag or comment cannot swallow the rest of the page.
-- Scripts run once per full page load, not again on in-site navigation.
+- Code is parsed with `parse5` (new runtime dependency, server only). Head code becomes React elements in the pasted order; `script` and `meta http-equiv` elements carry an empty `itemprop`, which stops React moving them. Other `meta` and `link` tags may move ahead of scripts, which changes nothing. Body code is written back as balanced HTML, so an unclosed tag or comment cannot swallow the rest of the page. The few inputs that cannot be closed this way are refused on save and never rendered.
+- Scripts run once per full page load, not again on in-site navigation. What they add to the page survives a `router.refresh()`.
 
 ### 10.4 Embeds inside a page
 
@@ -211,18 +212,24 @@ Create, update, reorder and delete call `revalidatePath('/', 'layout')` inside N
 
 ### 10.6 `disabled: true`
 
-The collection, its fields and hooks stay registered. `CustomCode` and `CustomCodeEmbed` render nothing.
+The collection and its fields stay registered; saving no longer refreshes the site. `CustomCode` and `CustomCodeEmbed` render nothing.
 
 ### 10.7 Errors
 
 Config, each prefixed `[@dsfiguer/payload-integration-manager] `:
 
 - `customCode.access.manage: is required. Pass a Payload access function that says who can add scripts to the site.`
+- `customCode: expected an object, received <kind>. Pass { access, placements, slug } or leave it out.`
+- `customCode.access: expected an object, received <kind>. Pass { manage, read }.`
+- `customCode.placements: expected an array, received <kind>. List the placements your site renders: head, bodyStart, bodyEnd, embed.`
 - `customCode.access.<name>: expected a function, received <kind>. Pass a Payload access function.`
 - `customCode.placements: is required. List the placements your site renders: head, bodyStart, bodyEnd, embed.` (also when empty)
 - `customCode.placements: unknown placement "<value>". Valid placements: head, bodyStart, bodyEnd, embed.`
 - `customCode.placements: "<value>" is listed twice. List it once.`
 - `customCode.slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`
+- `customCodeBlock: expected an object, received <kind>. Pass { relationTo, slug } or leave it out.`
+- `customCodeBlock.relationTo: invalid. Pass the value of customCode.slug.`
+- `customCodeBlock.slug: invalid. Use letters, digits and hyphens, starting with a lowercase letter.`
 - `customCode.slug: a collection named "<slug>" already exists. Choose another slug.`
 
 On save, shown on the field without the prefix:
@@ -230,7 +237,9 @@ On save, shown on the field without the prefix:
 - `Head code cannot contain <tag>. Use only script, style, link, meta and noscript, or choose a body placement.`
 - `Head code cannot use the <attribute> attribute. Choose a body placement.`
 - `A snippet cannot move to or from "Inside a page". Create a new snippet instead.`
-- `The site does not render this placement.` (not in `placements`)
+- `Head code cannot contain text outside a tag. Use only script, style, link, meta and noscript, or choose a body placement.`
+- `This code has a tag that never closes and would hide the rest of the page. Check that you copied all of it.`
+- `The site does not render this placement.` (a new or changed placement that is not in `placements`)
 
 Runtime, prefixed:
 

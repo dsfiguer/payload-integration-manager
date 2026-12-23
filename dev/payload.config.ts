@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { integrationManager } from '@dsfiguer/payload-integration-manager'
+import { customCodeBlock, integrationManager } from '@dsfiguer/payload-integration-manager'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
@@ -36,6 +36,16 @@ export default buildConfig({
       fields: [],
     },
     {
+      slug: 'pages',
+      access: { read: () => true },
+      admin: { useAsTitle: 'title' },
+      fields: [
+        { name: 'title', type: 'text', required: true },
+        { name: 'slug', type: 'text', index: true, required: true, unique: true },
+        { name: 'layout', type: 'blocks', blocks: [customCodeBlock()] },
+      ],
+    },
+    {
       slug: 'media',
       fields: [],
       upload: {
@@ -49,7 +59,15 @@ export default buildConfig({
   onInit: async (payload) => {
     await seed(payload)
   },
-  plugins: [integrationManager({ integrations })],
+  plugins: [
+    integrationManager({
+      customCode: {
+        access: { manage: ({ req }) => req.user?.collection === 'users' },
+        placements: ['head', 'bodyStart', 'bodyEnd', 'embed'],
+      },
+      integrations,
+    }),
+  ],
   secret: process.env.PAYLOAD_SECRET || 'test-secret_key',
   sharp,
   typescript: {
