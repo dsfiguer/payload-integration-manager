@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { integrationManager } from '@dsfiguer/payload-integration-manager'
 import type { IntegrationManagerOptions } from '@dsfiguer/payload-integration-manager'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { buildConfig, BasePayload, type CollectionConfig, type Payload, type Plugin, type SanitizedConfig } from 'payload'
+import { buildConfig, BasePayload, type CollectionConfig, type Field, type Payload, type Plugin, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 
 import { databaseAdapter } from './databaseAdapter.js'
@@ -18,8 +18,10 @@ export type TestPayloadOptions = {
   collections?: CollectionConfig[]
   databaseFile?: string
   plugin?: Plugin
+  postgresSchema?: string
   pluginOptions?: Partial<IntegrationManagerOptions>
   secret?: string
+  userFields?: Field[]
 }
 
 export const newDatabaseFile = (): string => `integration-${randomUUID()}.db`
@@ -46,8 +48,11 @@ const withDatabaseFile = <Result>(databaseFile: string, build: () => Result): Re
 export const buildTestConfig = (options: TestPayloadOptions = {}): Promise<SanitizedConfig> =>
   withDatabaseFile(options.databaseFile ?? sharedDatabaseFile, () =>
     buildConfig({
-      collections: [{ slug: 'users', auth: true, fields: [] }, ...(options.collections ?? [])],
-      db: databaseAdapter(),
+      collections: [
+        { slug: 'users', auth: true, fields: options.userFields ?? [] },
+        ...(options.collections ?? []),
+      ],
+      db: databaseAdapter({ postgresSchema: options.postgresSchema }),
       editor: lexicalEditor(),
       email: testEmailAdapter,
       plugins: [options.plugin ?? integrationManager({ integrations, ...options.pluginOptions })],

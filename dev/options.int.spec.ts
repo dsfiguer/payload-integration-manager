@@ -1,4 +1,5 @@
 import {
+  customCodeBlock,
   defineIntegrations,
   integrationManager,
   type IntegrationManagerOptions,
@@ -20,6 +21,14 @@ const apply = (options: object, config: Config = baseConfig): Config =>
   integrationManager(options as IntegrationManagerOptions)(config)
 
 const withValid = (extra: object) => ({ integrations: declare(validDeclaration), ...extra })
+
+const manage = () => true
+const validCustomCode = { access: { manage }, placements: ['head'] }
+const customCode = (value: unknown) => () => apply(withValid({ customCode: value }))
+const withCustomCode = (extra: object) => customCode({ ...validCustomCode, ...extra })
+const block = (value: unknown) => () =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  customCodeBlock(value as Parameters<typeof customCodeBlock>[0])
 
 describe('option validation', () => {
   it('each invalid option throws its exact spec error', () => {
@@ -97,6 +106,105 @@ describe('option validation', () => {
         'cacheSeconds fraction',
         () => apply(withValid({ cacheSeconds: 1.5 })),
         `${prefix} cacheSeconds: received 1.5. Pass a whole number of seconds, 0 to turn the cache off.`,
+      ],
+    ]
+
+    for (const [, run, message] of cases) {
+      expect(run).toThrow(new Error(message))
+    }
+  })
+
+  it('each invalid customCode and customCodeBlock option throws its exact error', () => {
+    const placementList = 'head, bodyStart, bodyEnd, embed'
+    const listPlacements = `List the placements your site renders: ${placementList}.`
+    const manageRequired = `${prefix} customCode.access.manage: is required. Pass a Payload access function that says who can add scripts to the site.`
+
+    const cases: [string, () => unknown, string][] = [
+      [
+        'customCode not an object',
+        customCode(true),
+        `${prefix} customCode: expected an object, received boolean. Pass { access, placements, slug } or leave it out.`,
+      ],
+      [
+        'unknown customCode key',
+        withCustomCode({ placement: ['head'] }),
+        `${prefix} customCode.placement: unknown key. Did you mean "placements"? Valid keys: access, placements, slug.`,
+      ],
+      ['no access', customCode({ placements: ['head'] }), manageRequired],
+      ['no manage', withCustomCode({ access: { read: manage } }), manageRequired],
+      [
+        'access not an object',
+        withCustomCode({ access: [] }),
+        `${prefix} customCode.access: expected an object, received array. Pass { manage, read }.`,
+      ],
+      [
+        'manage not a function',
+        withCustomCode({ access: { manage: true } }),
+        `${prefix} customCode.access.manage: expected a function, received boolean. Pass a Payload access function.`,
+      ],
+      [
+        'read not a function',
+        withCustomCode({ access: { manage, read: 'admin' } }),
+        `${prefix} customCode.access.read: expected a function, received string. Pass a Payload access function.`,
+      ],
+      [
+        'no placements',
+        customCode({ access: { manage } }),
+        `${prefix} customCode.placements: is required. ${listPlacements}`,
+      ],
+      [
+        'empty placements',
+        withCustomCode({ placements: [] }),
+        `${prefix} customCode.placements: is required. ${listPlacements}`,
+      ],
+      [
+        'placements not an array',
+        withCustomCode({ placements: 'head' }),
+        `${prefix} customCode.placements: expected an array, received string. ${listPlacements}`,
+      ],
+      [
+        'unknown placement',
+        withCustomCode({ placements: ['head', 'footer'] }),
+        `${prefix} customCode.placements: unknown placement "footer". Valid placements: ${placementList}.`,
+      ],
+      [
+        'repeated placement',
+        withCustomCode({ placements: ['head', 'embed', 'head'] }),
+        `${prefix} customCode.placements: "head" is listed twice. List it once.`,
+      ],
+      [
+        'bad customCode slug',
+        withCustomCode({ slug: 'Custom Code' }),
+        `${prefix} customCode.slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`,
+      ],
+      [
+        'collection slug taken',
+        () =>
+          apply(withValid({ customCode: { ...validCustomCode, slug: 'snippets' } }), {
+            ...baseConfig,
+            collections: [{ slug: 'snippets', fields: [] }],
+          }),
+        `${prefix} customCode.slug: a collection named "snippets" already exists. Choose another slug.`,
+      ],
+      [
+        'block options not an object',
+        block(null),
+        `${prefix} customCodeBlock: expected an object, received null. Pass { relationTo, slug } or leave it out.`,
+      ],
+      [
+        'unknown block key',
+        block({ relationto: 'snippets' }),
+        `${prefix} customCodeBlock.relationto: unknown key. Did you mean "relationTo"? Valid keys: relationTo, slug.`,
+      ],
+      [
+        'bad relationTo',
+        block({ relationTo: 'Custom Code' }),
+        `${prefix} customCodeBlock.relationTo: invalid. Pass the value of customCode.slug.`,
+      ],
+      [
+        'bad block slug',
+        block({ slug: 'Custom-Code' }),
+        `${prefix} customCodeBlock.slug: invalid. Use letters, digits and hyphens, starting with a lowercase letter.`,
       ],
     ]
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { devUser } from './helpers/credentials.js'
+import { siteApi, type Doc, type SiteApi } from './helpers/siteApi.js'
 
 const globalPath = '/admin/globals/integrations'
 const typedValue = 'sk_live_typed_in_the_browser'
@@ -85,5 +86,148 @@ test.describe('SecretField', () => {
     await page.getByRole('button', { name: 'Stripe', exact: true }).click()
     row = secretKeyRow(page)
     await expect(row.getByText('Not set', { exact: true })).toBeVisible()
+  })
+})
+
+declare global {
+  interface Window {
+    /** Written by the test snippets. */
+    customCodeLog?: string[]
+  }
+}
+
+const logScript = (name: string): string =>
+  `<script>(window.customCodeLog = window.customCodeLog || []).push('${name}')</script>`
+
+const customCodeLog = (page: Page): Promise<string[]> =>
+  page.evaluate(() => window.customCodeLog ?? [])
+
+/** Lets hydration and effects finish, so that a script running a second time shows up. */
+const settle = async (page: Page): Promise<void> => {
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(500)
+}
+
+const expectLog = async (page: Page, expected: string[]): Promise<void> => {
+  await expect.poll(() => customCodeLog(page)).toEqual(expected)
+  await settle(page)
+  expect(await customCodeLog(page)).toEqual(expected)
+}
+
+test.describe('Custom code on the site', () => {
+  let api: SiteApi
+  const restore: (() => Promise<unknown>)[] = []
+
+  test.beforeEach(async ({ page }) => {
+    api = await siteApi(page.request)
+  })
+
+  test.afterEach(async () => {
+    // Newest first: a page lets go of a snippet before the snippet is deleted.
+    for (let undo = restore.pop(); undo; undo = restore.pop()) {
+      await undo()
+    }
+  })
+
+  const addSnippet = async (name: string, placement: string, code: string): Promise<Doc> => {
+    const snippet = await api.create('custom-code', { name: `e2e ${name}`, code, placement })
+    restore.push(() => api.remove('custom-code', snippet.id))
+    return snippet
+  }
+
+  test('each site-wide script runs once, in list order, on a full page load', async ({ page }) => {
+    await addSnippet('head 2', 'head', logScript('head 2'))
+    await addSnippet('bodyStart 2', 'bodyStart', logScript('bodyStart 2'))
+    const moved = await addSnippet('bodyEnd 2', 'bodyEnd', logScript('bodyEnd 2'))
+    // Moved above the older snippet, so that list order differs from the order of creation.
+    const target = await api.findOne('custom-code', 'name', 'End of body snippet')
+    await api.moveBefore('custom-code', moved.id, target)
+
+    await page.goto('/home')
+    await expectLog(page, [
+      'head',
+      'head 2',
+      'bodyStart',
+      'bodyStart 2',
+      'embed',
+      'bodyEnd 2',
+      'bodyEnd',
+    ])
+  })
+
+  test("an embed's scripts run on a full load and again, in order, after in-site navigation", async ({
+    page,
+  }) => {
+    await page.route('https://cc.example.test/library.js', async (route) => {
+      // Slow enough that a script which does not wait for it runs first.
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await route.fulfill({
+        body: "window.ccLibrary = 'library'; window.customCodeLog.push('library')",
+        contentType: 'text/javascript',
+      })
+    })
+    await page.route('https://cc.example.test/blocked.js', (route) =>
+      route.fulfill({
+        body: "window.customCodeLog.push('blocked')",
+        contentType: 'text/javascript',
+      }),
+    )
+    const embed = await addSnippet(
+      'embed with a library',
+      'embed',
+      [
+        '<script type="javascript/blocked" src="https://cc.example.test/blocked.js"></script>',
+        '<script src="https://cc.example.test/library.js"></script>',
+        "<script>window.customCodeLog.push('inline after ' + window.ccLibrary)</script>",
+      ].join('\n'),
+    )
+    const about = await api.findOne('pages', 'slug', 'about')
+    await api.update('pages', about.id, {
+      layout: [...(about.layout ?? []), { blockType: 'customCode', snippet: embed.id }],
+    })
+    restore.push(() => api.update('pages', about.id, { layout: about.layout }))
+
+    const embedRuns = ['embed', 'library', 'inline after library']
+    await page.goto('/about')
+    await expectLog(page, ['head', 'bodyStart', ...embedRuns, 'bodyEnd'])
+
+    // What is logged from here on ran after a navigation, without a new page load.
+    const navigate = async (link: string, path: string): Promise<void> => {
+      await page.evaluate(() => {
+        ;window.customCodeLog?.splice(0)
+      })
+      await page.getByRole('link', { name: link }).click()
+      await page.waitForURL(`**${path}`)
+    }
+    await navigate('Home', '/home')
+    await expectLog(page, ['embed'])
+    await navigate('About', '/about')
+    await expectLog(page, embedRuns)
+  })
+
+  test('what a body script added stays after router.refresh()', async ({ page }) => {
+    await addSnippet(
+      'widget',
+      'bodyStart',
+      '<div id="cc-host"></div><script>document.getElementById(\'cc-host\').append(Object.assign(document.createElement(\'p\'), { id: \'cc-added\', textContent: \'added\' }))</script>',
+    )
+    const home = await api.findOne('pages', 'slug', 'home')
+    restore.push(() => api.update('pages', home.id, { title: home.title }))
+
+    await page.goto('/home')
+    await settle(page)
+    await expect(page.locator('#cc-added')).toHaveText('added')
+
+    // The new title shows that the refresh reached the page.
+    await api.update('pages', home.id, { title: 'Home, refreshed' })
+    // Next puts its router on `window`; the dev site has no button that refreshes.
+    await page.evaluate(() => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const { next } = window as unknown as { next: { router: { refresh: () => void } } }
+      next.router.refresh()
+    })
+    await expect(page.getByRole('heading', { name: 'Home, refreshed' })).toBeVisible()
+    await settle(page)
+    await expect(page.locator('#cc-added')).toHaveText('added')
   })
 })

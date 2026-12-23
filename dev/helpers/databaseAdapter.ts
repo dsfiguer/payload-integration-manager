@@ -7,7 +7,10 @@ import type { DatabaseAdapterObj } from 'payload'
 
 import { temporaryDirectory } from './temporaryDirectory.js'
 
-export const databaseAdapter = (): DatabaseAdapterObj => {
+/** `postgresSchema` keeps the tables of a spec with its own collections apart on a shared PostgreSQL database. */
+export const databaseAdapter = ({
+  postgresSchema,
+}: { postgresSchema?: string } = {}): DatabaseAdapterObj => {
   const uri = process.env.DATABASE_URI
   if (uri?.startsWith('mongodb')) {
     return mongooseAdapter({
@@ -19,7 +22,10 @@ export const databaseAdapter = (): DatabaseAdapterObj => {
     })
   }
   if (uri?.startsWith('postgres')) {
-    return postgresAdapter({ pool: { connectionString: uri } })
+    return postgresAdapter({
+      pool: { connectionString: uri },
+      ...(postgresSchema === undefined ? {} : { schemaName: postgresSchema }),
+    })
   }
   const temporaryFile = path.join(temporaryDirectory, 'payload.db')
   return sqliteAdapter({ client: { url: uri || `file:${temporaryFile}` } })
