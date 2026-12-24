@@ -75,16 +75,19 @@ Run `payload generate:importmap` after adding the plugin, so the admin finds the
 
 `defineIntegrations({ <integration>: { ... } })`. Integration keys and field names are camelCase letters and digits, starting with a letter, at most 32 characters. `id`, `createdAt`, `updatedAt` and `globalType` cannot be integration keys.
 
-| Key                           | Type      | Default                     | Description                                                                                                                                                                                       |
-| ----------------------------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<integration>.description`   | `string`  | none                        | Text shown on the integration's tab.                                                                                                                                                              |
-| `<integration>.fields`        | `object`  | required                    | The keys of this integration. At least one.                                                                                                                                                       |
-| `<integration>.label`         | `string`  | the integration key         | Tab label.                                                                                                                                                                                        |
-| `fields.<name>.description`   | `string`  | none                        | Text shown under the field.                                                                                                                                                                       |
-| `fields.<name>.documentation` | `string`  | none                        | Markdown notes on how to get the value. Adds a "How to get this" link under the field that opens them in a pop-up. See [Explain how to get a value](#explain-how-to-get-a-value).                 |
-| `fields.<name>.label`         | `string`  | the field name, title-cased | Field label.                                                                                                                                                                                      |
-| `fields.<name>.required`      | `boolean` | `false`                     | Not enforced on save. `require()` throws when it has no value.                                                                                                                                    |
-| `fields.<name>.variable`      | `string`  | none                        | Name of the variable in the service's documentation, shown next to the label. See [Show the variable name from a service's documentation](#show-the-variable-name-from-a-services-documentation). |
+| Key                           | Type                                           | Default                     | Description                                                                                                                                                                                       |
+| ----------------------------- | ---------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<integration>.description`   | `string`                                       | none                        | Text shown on the integration's tab.                                                                                                                                                              |
+| `<integration>.fields`        | `object`                                       | required                    | The keys of this integration. At least one.                                                                                                                                                       |
+| `<integration>.label`         | `string`                                       | the integration key         | Tab label.                                                                                                                                                                                        |
+| `fields.<name>.description`   | `string`                                       | none                        | Text shown under the field.                                                                                                                                                                       |
+| `fields.<name>.documentation` | `{ url }`, `{ notes, writtenOn }` or all three | none                        | How to get the value. Adds a "How to acquire" link under the field that opens a pop-up. See [Explain how to get a value](#explain-how-to-get-a-value).                                            |
+| `documentation.url`           | `string`                                       | none                        | Address of the service's own instructions.                                                                                                                                                        |
+| `documentation.notes`         | `string`                                       | none                        | Your own notes, as Markdown.                                                                                                                                                                      |
+| `documentation.writtenOn`     | `string`                                       | required with `notes`       | The day you wrote the notes, as `YYYY-MM-DD`.                                                                                                                                                     |
+| `fields.<name>.label`         | `string`                                       | the field name, title-cased | Field label.                                                                                                                                                                                      |
+| `fields.<name>.required`      | `boolean`                                      | `false`                     | Not enforced on save. `require()` throws when it has no value.                                                                                                                                    |
+| `fields.<name>.variable`      | `string`                                       | none                        | Name of the variable in the service's documentation, shown next to the label. See [Show the variable name from a service's documentation](#show-the-variable-name-from-a-services-documentation). |
 
 `customCode`:
 
@@ -127,18 +130,24 @@ export const integrations = defineIntegrations({
     fields: {
       accountId: { label: 'Account ID' },
       secretKey: {
-        documentation: `
-          1. Open [API keys](https://dashboard.stripe.com/apikeys) in the Stripe dashboard.
-          2. Under **Standard keys**, find the row named "Secret key".
-          3. Copy the key. It starts with \`sk_live_\`, or \`sk_test_\` for a test account.
-
-          Stripe shows a live key only once. If you lost it, create a new one.
-        `,
+        documentation: {
+          notes: `
+            1. Log in to the [Stripe dashboard](https://dashboard.stripe.com/apikeys) as the site's owner.
+            2. Under **Standard keys**, find the row named "Secret key".
+            3. Copy the key. It starts with \`sk_live_\`, or \`sk_test_\` for a test account.
+          `,
+          url: 'https://docs.stripe.com/keys',
+          writtenOn: '2026-12-23',
+        },
         label: 'Secret key',
         required: true,
         variable: 'STRIPE_SECRET_KEY',
       },
-      webhookSecret: { label: 'Webhook secret', variable: 'STRIPE_WEBHOOK_SECRET' },
+      webhookSecret: {
+        documentation: { url: 'https://docs.stripe.com/webhooks' },
+        label: 'Webhook secret',
+        variable: 'STRIPE_WEBHOOK_SECRET',
+      },
     },
     label: 'Stripe',
   },
@@ -146,7 +155,13 @@ export const integrations = defineIntegrations({
     description: 'Newsletter signup.',
     fields: {
       apiKey: { label: 'API key', required: true, variable: 'MAILCHIMP_API_KEY' },
-      serverPrefix: { label: 'Server prefix' },
+      serverPrefix: {
+        documentation: {
+          notes: 'The part after the dash at the end of the API key, such as `us19`.',
+          writtenOn: '2026-12-23',
+        },
+        label: 'Server prefix',
+      },
     },
     label: 'Mailchimp',
   },
@@ -172,24 +187,40 @@ There is no fallback to environment variables.
 
 ### Explain how to get a value
 
-Set `documentation` on a field to tell editors where to find its value. A "How to get this" link under the field opens the notes in a pop-up. A field without it has no link. From `dev/integrations.ts`:
+Set `documentation` on a field to tell editors where to find its value. A "How to acquire" link under the field opens a pop-up. A field without it has no link.
+
+Services change these steps, so link to the service's own instructions. The service keeps that page up to date, and you do not have to. From `dev/integrations.ts`:
+
+```ts
+webhookSecret: {
+  documentation: { url: 'https://docs.stripe.com/webhooks' },
+  label: 'Webhook secret',
+  variable: 'STRIPE_WEBHOOK_SECRET',
+},
+```
+
+Add `notes` only for what the official page cannot know, such as which account to log in to. Notes need `writtenOn`, the day you wrote them:
 
 ```ts
 secretKey: {
-  documentation: `
-    1. Open [API keys](https://dashboard.stripe.com/apikeys) in the Stripe dashboard.
-    2. Under **Standard keys**, find the row named "Secret key".
-    3. Copy the key. It starts with \`sk_live_\`, or \`sk_test_\` for a test account.
-
-    Stripe shows a live key only once. If you lost it, create a new one.
-  `,
+  documentation: {
+    notes: `
+      1. Log in to the [Stripe dashboard](https://dashboard.stripe.com/apikeys) as the site's owner.
+      2. Under **Standard keys**, find the row named "Secret key".
+      3. Copy the key. It starts with \`sk_live_\`, or \`sk_test_\` for a test account.
+    `,
+    url: 'https://docs.stripe.com/keys',
+    writtenOn: '2026-12-23',
+  },
   label: 'Secret key',
   required: true,
   variable: 'STRIPE_SECRET_KEY',
 },
 ```
 
-![The pop-up with the notes for the Stripe secret key](https://raw.githubusercontent.com/dsfiguer/payload-integration-manager/main/docs/documentation.jpg)
+![The pop-up for the Stripe secret key, with the official link, the notes and their date](https://raw.githubusercontent.com/dsfiguer/payload-integration-manager/main/docs/documentation.jpg)
+
+The pop-up shows that date, says the steps may have changed since, and sends people to the official instructions. Without a `url`, it tells them to ask the people who run the site.
 
 The notes are Markdown. Links open in a new tab, and raw HTML is shown as text. Start notes of several lines on a new line, as above, so that the indentation of your code is removed. Text that starts right after the backtick keeps its indentation, which can break lists.
 
@@ -197,15 +228,15 @@ Everyone who can open the page can read the notes, so do not put a secret in the
 
 ### Show the variable name from a service's documentation
 
-Setup guides often call a key `STRIPE_WEBHOOK_SECRET`, while the admin shows a label such as "Webhook secret". Set `variable` on a field to show both. From `dev/integrations.ts`:
+Setup guides often call a key `MAILCHIMP_API_KEY`, while the admin shows a label such as "API key". Set `variable` on a field to show both. From `dev/integrations.ts`:
 
 ```ts
-webhookSecret: { label: 'Webhook secret', variable: 'STRIPE_WEBHOOK_SECRET' },
+apiKey: { label: 'API key', required: true, variable: 'MAILCHIMP_API_KEY' },
 ```
 
 The name is only shown. The plugin does not read an environment variable with that name, and does not work the name out from the field name.
 
-Pass the name in quotes, never `process.env.STRIPE_WEBHOOK_SECRET`. That would pass the secret itself, and the admin would show it.
+Pass the name in quotes, never `process.env.MAILCHIMP_API_KEY`. That would pass the secret itself, and the admin would show it.
 
 ### Custom access
 

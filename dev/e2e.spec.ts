@@ -114,20 +114,17 @@ test.describe('SecretField', () => {
     // Short enough for the notes to scroll.
     await page.setViewportSize({ width: 1280, height: 250 })
     await openStripe(page)
-    await expect(page.getByRole('button', { name: /^How to get this/ })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: /^How to acquire/ })).toHaveCount(2)
+    await expect(stripeRow(page, 'accountId').getByRole('button', { name: /^How to acquire/ })).toHaveCount(0)
     const row = secretKeyRow(page)
     await row.getByRole('button', { name: 'Edit' }).click()
     const input = row.locator('input[type="password"]')
     await input.fill('half-typed')
 
-    const openButton = row.getByRole('button', { name: 'How to get this: Secret key' })
+    const openButton = row.getByRole('button', { name: 'How to acquire: Secret key' })
     await openButton.click()
     const notes = page.getByRole('dialog', { name: 'Secret key STRIPE_SECRET_KEY' })
     await expect(notes.getByRole('listitem')).toHaveCount(3)
-    await expect(notes.getByRole('link', { name: 'API keys' })).toHaveAttribute(
-      'href',
-      'https://dashboard.stripe.com/apikeys',
-    )
     // Focus on the first link or on Close would scroll longer notes down to it.
     await expect(notes.getByRole('heading', { name: /^Secret key/ })).toBeFocused()
     const scroll = await notes.evaluate((dialog) => ({
@@ -140,6 +137,35 @@ test.describe('SecretField', () => {
     await expect(notes).toBeHidden()
     await expect(openButton).toBeFocused()
     await expect(input).toHaveValue('half-typed')
+  })
+
+  test('shows the official link, then the notes, then their date', async ({ page }) => {
+    await openStripe(page)
+    await page.getByRole('button', { name: 'How to acquire: Secret key' }).click()
+    const popUp = page.getByRole('dialog')
+    await expect(popUp.getByRole('link', { name: 'Official instructions' })).toHaveAttribute(
+      'href',
+      'https://docs.stripe.com/keys',
+    )
+    await expect(popUp).toHaveText(
+      /Official instructions \(docs\.stripe\.com\).*Log in to the Stripe dashboard.*Written on December 23, 2026\. The company may have changed these steps since\. If they don’t match, follow the official instructions\./s,
+    )
+  })
+
+  test('shows no date with only a link, and says who to ask with only notes', async ({ page }) => {
+    await openStripe(page)
+    await page.getByRole('button', { name: 'How to acquire: Webhook secret' }).click()
+    const popUp = page.getByRole('dialog')
+    await expect(popUp.getByRole('link', { name: 'Official instructions' })).toBeVisible()
+    await expect(popUp).not.toContainText('Written on')
+    await popUp.getByRole('button', { name: 'Close' }).click()
+
+    await page.getByRole('button', { name: 'Mailchimp', exact: true }).click()
+    await page.getByRole('button', { name: 'How to acquire: Server prefix' }).click()
+    await expect(popUp).toContainText(
+      'Written on December 23, 2026. These steps may have changed since. If they don’t match, ask the people who run this site.',
+    )
+    await expect(popUp).not.toContainText('fficial instructions')
   })
 })
 

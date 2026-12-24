@@ -52,10 +52,32 @@
   overflow-wrap: anywhere;
 }
 
+.official {
+  color: var(--theme-elevation-600);
+  font-size: 1rem;
+  margin: 0 0 var(--base);
+  overflow-wrap: anywhere;
+}
+
+.official a {
+  color: var(--theme-elevation-800);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.writtenOn {
+  border-top: 1px solid var(--theme-elevation-150);
+  color: var(--theme-elevation-600);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 0 0 var(--base);
+  padding-top: calc(var(--base) * 0.75);
+}
+
 .content {
   font-size: 1rem;
   line-height: 1.6;
-  margin-bottom: calc(var(--base) * 1.5);
+  margin-bottom: var(--base);
   overflow-wrap: anywhere;
 }
 

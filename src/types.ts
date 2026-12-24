@@ -1,14 +1,33 @@
 import type { Payload } from 'payload'
 
+/** The address of the official instructions, dated notes, or both. */
+export type FieldDocumentation =
+  | {
+      /**
+       * Your own notes, as Markdown. In a template literal, start them on a new line, so that their
+       * indentation is removed. Raw HTML is shown as text.
+       */
+      notes: string
+      /** Address of the service's own instructions, which the service keeps up to date. */
+      url?: string
+      /** The day you wrote the notes, as `YYYY-MM-DD`. The pop-up shows it. */
+      writtenOn: string
+    }
+  | {
+      notes?: undefined
+      /** Address of the service's own instructions, which the service keeps up to date. */
+      url: string
+      writtenOn?: undefined
+    }
+
 export type FieldDeclaration = {
   /** Text shown under the field. */
   description?: string
   /**
-   * Markdown notes on how to get the value. Adds a "How to get this" link under the field that opens
-   * them in a pop-up. In a template literal, start the notes on a new line, so that their
-   * indentation is removed. Raw HTML is shown as text. Default: none, no link.
+   * How to get the value. Adds a "How to acquire" link under the field that opens a pop-up.
+   * Default: none, no link.
    */
-  documentation?: string
+  documentation?: FieldDocumentation
   /** Label in the admin. Defaults to the field key, title-cased. */
   label?: string
   /** Not enforced on save. `require()` throws when a required field has no value. */

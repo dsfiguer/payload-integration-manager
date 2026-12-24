@@ -22,6 +22,9 @@ const apply = (options: object, config: Config = baseConfig): Config =>
 
 const withValid = (extra: object) => ({ integrations: declare(validDeclaration), ...extra })
 
+const withDocumentation = (documentation: unknown) => () =>
+  apply({ integrations: declare({ stripe: { fields: { secretKey: { documentation } } } }) })
+
 const manage = () => true
 const validCustomCode = { access: { manage }, placements: ['head'] }
 const customCode = (value: unknown) => () => apply(withValid({ customCode: value }))
@@ -48,14 +51,49 @@ describe('option validation', () => {
         `${prefix} integrations.stripe.fields.secretKey.requierd: unknown key. Did you mean "required"? Valid keys: label, description, documentation, required, variable.`,
       ],
       [
-        'empty documentation',
-        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { documentation: ' ' } } } }) }),
-        `${prefix} integrations.stripe.fields.secretKey.documentation: expected a non-empty string, received string. Pass the notes as Markdown.`,
+        'documentation that is not an object',
+        withDocumentation('Open the dashboard.'),
+        `${prefix} integrations.stripe.fields.secretKey.documentation: expected an object, received string. Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.`,
       ],
       [
-        'documentation that is not a string',
-        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { documentation: {} } } } }) }),
-        `${prefix} integrations.stripe.fields.secretKey.documentation: expected a non-empty string, received object. Pass the notes as Markdown.`,
+        'empty documentation',
+        withDocumentation({}),
+        `${prefix} integrations.stripe.fields.secretKey.documentation: has no url or notes. Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.`,
+      ],
+      [
+        'unknown documentation key',
+        withDocumentation({ link: 'https://example.test' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.link: unknown key. Valid keys: notes, url, writtenOn.`,
+      ],
+      [
+        'documentation url that is not a web address',
+        withDocumentation({ url: 'javascript:alert(1)' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.url: expected a web address, received "javascript:alert(1)". Pass the full address, such as https://docs.stripe.com/keys.`,
+      ],
+      [
+        'documentation url without slashes, which would open a page of the site itself',
+        withDocumentation({ url: 'https:docs.stripe.com/keys' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.url: expected a web address, received "https:docs.stripe.com/keys". Pass the full address, such as https://docs.stripe.com/keys.`,
+      ],
+      [
+        'empty notes',
+        withDocumentation({ notes: ' ', writtenOn: '2026-12-23' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.notes: expected a non-empty string, received string. Pass the notes as Markdown.`,
+      ],
+      [
+        'notes without a date',
+        withDocumentation({ notes: 'Open the dashboard.' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.writtenOn: is required with notes. Pass the day you wrote them, as YYYY-MM-DD.`,
+      ],
+      [
+        'notes with an impossible date',
+        withDocumentation({ notes: 'Open the dashboard.', writtenOn: '2026-02-30' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.writtenOn: expected a date, received "2026-02-30". Pass the day you wrote the notes, as YYYY-MM-DD.`,
+      ],
+      [
+        'date without notes',
+        withDocumentation({ url: 'https://example.test', writtenOn: '2026-12-23' }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation.writtenOn: is the date of the notes, and there are none. Add notes or leave it out.`,
       ],
       [
         'invalid variable name, without repeating what may be a secret',

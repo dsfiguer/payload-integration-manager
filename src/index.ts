@@ -20,6 +20,7 @@ export { getIntegration } from './runtime.js'
 export type { IntegrationManagerOptions }
 export type {
   FieldDeclaration,
+  FieldDocumentation,
   IntegrationDeclaration,
   Integrations,
   IntegrationsDeclaration,
@@ -42,7 +43,7 @@ const secretField = (location: string, name: string, declaration: FieldDeclarati
     components: {
       Field: {
         clientProps: {
-          documentationHtml:
+          documentation:
             declaration.documentation === undefined
               ? undefined
               : renderDocumentation(declaration.documentation),

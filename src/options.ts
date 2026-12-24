@@ -96,6 +96,7 @@ const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
 const variableName = /^[A-Za-z_][A-Za-z0-9_]*$/
 const fieldKeys = ['label', 'description', 'documentation', 'required', 'variable']
+const documentationKeys = ['notes', 'url', 'writtenOn']
 const integrationKeys = ['label', 'description', 'fields']
 const accessNames = ['read', 'update'] as const
 const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
@@ -116,6 +117,73 @@ const invalidName = (path: string, what: 'name' | 'slug'): Error =>
     `invalid ${what}`,
     'Use camelCase letters and digits, starting with a letter, at most 32 characters.',
   )
+
+const isWebAddress = (value: unknown): value is string =>
+  // `URL` accepts `https:docs.stripe.com`, which a browser reads as a page of the site itself.
+  typeof value === 'string' && /^https?:\/\//i.test(value) && URL.canParse(value)
+
+const isCalendarDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const date = new Date(`${value}T00:00:00Z`)
+  // JavaScript turns February 30 into March 2.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
+
+const validateDocumentation = (path: string, documentation: unknown): void => {
+  if (!isPlainObject(documentation)) {
+    throw optionError(
+      path,
+      `expected an object, received ${kindOf(documentation)}`,
+      'Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.',
+    )
+  }
+  rejectUnknownKeys(path, documentation, documentationKeys)
+  const { notes, url, writtenOn } = documentation
+  if (url === undefined && notes === undefined) {
+    throw optionError(
+      path,
+      'has no url or notes',
+      'Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.',
+    )
+  }
+  if (url !== undefined && !isWebAddress(url)) {
+    throw optionError(
+      `${path}.url`,
+      `expected a web address, received ${describeReceived(url)}`,
+      'Pass the full address, such as https://docs.stripe.com/keys.',
+    )
+  }
+  if (notes !== undefined && !isNonEmptyString(notes)) {
+    throw optionError(
+      `${path}.notes`,
+      `expected a non-empty string, received ${kindOf(notes)}`,
+      'Pass the notes as Markdown.',
+    )
+  }
+  if (notes === undefined && writtenOn !== undefined) {
+    throw optionError(
+      `${path}.writtenOn`,
+      'is the date of the notes, and there are none',
+      'Add notes or leave it out.',
+    )
+  }
+  if (notes !== undefined && writtenOn === undefined) {
+    throw optionError(
+      `${path}.writtenOn`,
+      'is required with notes',
+      'Pass the day you wrote them, as YYYY-MM-DD.',
+    )
+  }
+  if (writtenOn !== undefined && !isCalendarDate(writtenOn)) {
+    throw optionError(
+      `${path}.writtenOn`,
+      `expected a date, received ${describeReceived(writtenOn)}`,
+      'Pass the day you wrote the notes, as YYYY-MM-DD.',
+    )
+  }
+}
 
 const validateField = (path: string, field: unknown): void => {
   if (!isPlainObject(field)) {
@@ -141,12 +209,8 @@ const validateField = (path: string, field: unknown): void => {
       'Pass the help text.',
     )
   }
-  if (documentation !== undefined && !isNonEmptyString(documentation)) {
-    throw optionError(
-      `${path}.documentation`,
-      `expected a non-empty string, received ${kindOf(documentation)}`,
-      'Pass the notes as Markdown.',
-    )
+  if (documentation !== undefined) {
+    validateDocumentation(`${path}.documentation`, documentation)
   }
   if (required !== undefined && typeof required !== 'boolean') {
     throw optionError(

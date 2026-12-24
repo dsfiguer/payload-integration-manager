@@ -1,5 +1,7 @@
 import { Marked } from 'marked'
 
+import type { FieldDocumentation } from './types.js'
+
 const linkProtocols = ['http:', 'https:', 'mailto:']
 
 const escapeHtml = (text: string): string =>
@@ -52,5 +54,20 @@ const removeIndentation = (text: string): string => {
   return lines.map((line) => line.slice(shared)).join('\n')
 }
 
-export const renderDocumentation = (documentation: string): string =>
-  markdown.parse(removeIndentation(documentation), { async: false })
+export const renderNotes = (notes: string): string =>
+  markdown.parse(removeIndentation(notes), { async: false })
+
+/** What the pop-up needs. The Markdown is rendered here, so that `marked` stays on the server. */
+export type RenderedDocumentation = {
+  notes?: { html: string; writtenOn: string }
+  url?: string
+}
+
+export const renderDocumentation = ({
+  notes,
+  url,
+  writtenOn,
+}: FieldDocumentation): RenderedDocumentation => ({
+  ...(notes === undefined ? {} : { notes: { html: renderNotes(notes), writtenOn } }),
+  ...(url === undefined ? {} : { url }),
+})

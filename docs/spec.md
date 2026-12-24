@@ -53,14 +53,14 @@ Integration (`defineIntegrations` key and value):
 
 Field (an encrypted key/value; there is no type):
 
-| Key             | Type      | Validation                                                        |
-| --------------- | --------- | ----------------------------------------------------------------- |
-| key (name)      | `string`  | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars                           |
-| `label`         | `string`  | Non-empty. Defaults to the key, title-cased                       |
-| `description`   | `string`  | Shown under the field                                             |
-| `required`      | `boolean` | Not enforced on save; `require()` checks it                       |
-| `variable`      | `string`  | `^[A-Za-z_][A-Za-z0-9_]*$`. Shown next to the label               |
-| `documentation` | `string`  | Non-empty Markdown. Opens in a pop-up from a link under the field |
+| Key             | Type      | Validation                                                                                                                                                                                                                 |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| key (name)      | `string`  | `^[a-z][a-zA-Z0-9]*$`, at most 32 chars                                                                                                                                                                                    |
+| `label`         | `string`  | Non-empty. Defaults to the key, title-cased                                                                                                                                                                                |
+| `description`   | `string`  | Shown under the field                                                                                                                                                                                                      |
+| `required`      | `boolean` | Not enforced on save; `require()` checks it                                                                                                                                                                                |
+| `variable`      | `string`  | `^[A-Za-z_][A-Za-z0-9_]*$`. Shown next to the label                                                                                                                                                                        |
+| `documentation` | object    | `{ url }`, `{ notes, writtenOn }` or all three. `url`: `http` or `https`. `notes`: non-empty Markdown. `writtenOn`: `YYYY-MM-DD`, required with `notes` and refused without. Opens in a pop-up from a link under the field |
 
 The generated Postgres column name for each field, `<integration>_<field>` in snake case, must be at most 63 chars.
 
@@ -78,8 +78,8 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 - `integrations.require(payload, slug)` is `get` plus a check that every `required` field has a value; return type has those keys as `string`.
 - `getIntegration(payload, slug)` untyped helper, exported for code that cannot import the declaration.
 - `variable` is the name the service's documentation uses, such as `STRIPE_SECRET_KEY`. The admin shows it in small monospace text next to the label, which stays the main text. Display only: never derived from the keys, and never read from the environment. Without it, only the label shows.
-- `documentation` holds the developer's notes on how to get a value, as Markdown. A field that has it shows a "How to get this" link under the box, which opens the notes in a `<dialog>` titled with the label and `variable`. Without it there is no link. The pop-up opens at the top, with focus on its title. Opening the notes keeps what was typed in the field.
-  - Rendered to HTML on the server with `marked` (runtime dependency, no dependencies of its own, not sent to the browser). When the text starts with a blank line, as in a template literal, the indentation its lines share is removed first. Headings start at `h3`, under the pop-up's `h2`. Raw HTML is shown as text. Links open in a new tab; a link that is not `http`, `https`, `mailto` or relative becomes plain text.
+- `documentation` tells editors how to get a value. Services change these steps, and nobody maintains the config after a site is handed over, so the service's own page (`url`) is the main source and the developer's `notes` always carry their date. No warning appears when notes get old. A field that has `documentation` shows a "How to acquire" link under the box, which opens a `<dialog>`: the "Official instructions" link with its host name, the notes, then "Written on December 23, 2026. The company may have changed these steps since. If they don't match, follow the official instructions." Without `url` the last part is "These steps may have changed since. If they don't match, ask the people who run this site." The dialog is titled with the label and `variable`. A field without `documentation` has no link. The pop-up opens at the top, with focus on its title. Opening the notes keeps what was typed in the field.
+  - `notes` are rendered to HTML on the server with `marked` (runtime dependency, no dependencies of its own, not sent to the browser). When the text starts with a blank line, as in a template literal, the indentation its lines share is removed first. Headings start at `h3`, under the pop-up's `h2`. Raw HTML is shown as text. Links open in a new tab; a link that is not `http`, `https`, `mailto` or relative becomes plain text.
 - No environment-variable fallback.
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
 
@@ -94,7 +94,13 @@ Config (thrown at startup):
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields: has no fields. Declare at least one.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: invalid name. Use camelCase letters and digits, starting with a letter, at most 32 characters.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.<key>: unknown key. Did you mean "<key>"? Valid keys: <list>.` (also on `integrations.<slug>.<key>` and `access.<key>`; a field's valid keys are label, description, documentation, required, variable)
-- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation: expected a non-empty string, received <kind>. Pass the notes as Markdown.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation: expected an object, received <kind>. Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation: has no url or notes. Pass { url } with the official instructions, { notes, writtenOn } with your own, or all three.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation.url: expected a web address, received <value>. Pass the full address, such as https://docs.stripe.com/keys.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation.notes: expected a non-empty string, received <kind>. Pass the notes as Markdown.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation.writtenOn: is required with notes. Pass the day you wrote them, as YYYY-MM-DD.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation.writtenOn: is the date of the notes, and there are none. Add notes or leave it out.`
+- `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.documentation.writtenOn: expected a date, received <value>. Pass the day you wrote the notes, as YYYY-MM-DD.`
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>.variable: invalid name. Pass the variable's name, not its value: letters, digits and underscores, such as STRIPE_SECRET_KEY.` (never repeats the string, which may be a secret; for other types the problem is `expected a string, received <kind>`)
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: database name "<name>" is longer than 63 characters. Use a shorter slug or field name.`
 - `[@dsfiguer/payload-integration-manager] slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`

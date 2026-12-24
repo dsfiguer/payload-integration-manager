@@ -13,17 +13,18 @@ import type { ComponentType, KeyboardEvent, ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SECRET_MASK } from '../constants.js'
+import type { RenderedDocumentation } from '../documentation.js'
 import { Documentation } from './Documentation.js'
 
 import styles from './SecretField.module.css'
 
 export type SecretFieldProps = TextFieldClientProps & {
-  documentationHtml?: string
+  documentation?: RenderedDocumentation
   variable?: string
 }
 
 export const SecretField: ComponentType<SecretFieldProps> = ({
-  documentationHtml,
+  documentation,
   field,
   path,
   readOnly,
@@ -172,9 +173,9 @@ export const SecretField: ComponentType<SecretFieldProps> = ({
         )}
       </div>
       <div className={styles.links}>
-        {documentationHtml === undefined ? null : (
+        {documentation === undefined ? null : (
           <Documentation
-            html={documentationHtml}
+            documentation={documentation}
             label={typeof field.label === 'string' ? field.label : field.name}
             variable={variable}
           />
