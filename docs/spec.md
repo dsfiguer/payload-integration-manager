@@ -85,7 +85,7 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
   - "Edit instructions" opens the steps as Markdown and the link. Saving stores a copy that replaces the developer's, with "Edited on this site by <name> on <date>. The developer of the site wrote only the original." Line breaks are kept. At least one of the two is needed; the link must be `http` or `https`; at most 5,000 characters. Images are shown as links, because an image would tell its host who opens the pop-up. Closing the pop-up while editing keeps the text.
   - "Show the original" shows the developer's current text, and "Restore the original" deletes the edited copy after a confirmation. A later change in the config does not replace an edited copy.
   - Who: the global's own `access.read` to see, `access.read` and `access.update` to change. The name is the user's `useAsTitle` field, email or username, stored as text, and shown only to people who can change the instructions.
-  - Every change names the version it was based on. If the text has changed since, it is refused with status 409.
+  - Every change names the version it was based on. If the text has changed since, it is refused with status 409. Two changes to an already changed text that arrive in the same instant can both pass; the last one stays.
   - Endpoints on the global: `GET` and `POST /api/globals/<slug>/documentation`. The browser loads all states with one request.
 - No environment-variable fallback.
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
