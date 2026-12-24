@@ -3,7 +3,7 @@ import {
   integrationManager,
   type IntegrationManagerOptions,
 } from '@dsfiguer/payload-integration-manager'
-import type { Config, Payload } from 'payload'
+import type { Config, Payload, TypedUser } from 'payload'
 import { createLocalReq } from 'payload'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -11,7 +11,14 @@ import type { DocumentationResponse, DocumentationState } from '../src/documenta
 import { buildTestPayload } from './helpers/buildTestPayload.js'
 
 const field = 'stripe.secretKey'
-const jane = { email: 'jane@example.test', password: 'test' }
+// Not stored: on a shared database, other spec files delete the users while this one runs.
+const jane: TypedUser = {
+  id: 1,
+  collection: 'users',
+  createdAt: '2026-12-23T00:00:00.000Z',
+  email: 'jane@example.test',
+  updatedAt: '2026-12-23T00:00:00.000Z',
+}
 const originalUrl = 'https://docs.example.test/keys'
 const refusedAsOutdated = 'Someone else changed these instructions in the meantime.'
 const open: Payload[] = []
@@ -29,6 +36,7 @@ const declare = (notes: string, writtenOn = '2026-12-23') =>
 
 const start = async (options: Partial<IntegrationManagerOptions> = {}): Promise<Payload> => {
   const payload = await buildTestPayload({
+    postgresSchema: 'documentation_edits',
     pluginOptions: { integrations: declare('1. Open the dashboard.'), ...options },
   })
   open.push(payload)
@@ -42,13 +50,7 @@ const call = async (
   method: 'get' | 'post',
   { body, isLoggedOut = false }: { body?: object; isLoggedOut?: boolean } = {},
 ): Promise<Answer> => {
-  const { docs } = await payload.find({
-    collection: 'users',
-    where: { email: { equals: jane.email } },
-  })
-  const [found] = docs
-  const user = isLoggedOut || !found ? undefined : { ...found, collection: 'users' as const }
-  const req = await createLocalReq({ user }, payload)
+  const req = await createLocalReq(isLoggedOut ? {} : { user: jane }, payload)
   req.json = () => Promise.resolve(body)
   const { endpoints } = payload.config.globals.find(({ slug }) => slug === 'integrations') ?? {}
   const endpoint = (endpoints || []).find(
@@ -82,11 +84,10 @@ const problem = (message: string) => ({ errors: [{ message }] })
 
 beforeEach(async () => {
   const payload = await start()
-  for (const collection of ['users', 'integrations-documentation'] as const) {
-    // oxlint-disable-next-line no-await-in-loop
-    await payload.delete({ collection, where: { id: { exists: true } } })
-  }
-  await payload.create({ collection: 'users', data: jane })
+  await payload.delete({
+    collection: 'integrations-documentation',
+    where: { id: { exists: true } },
+  })
 })
 
 afterEach(async () => {
@@ -174,12 +175,11 @@ describe('instructions changed on the site', () => {
     expect((await call(payload, 'post', { body, isLoggedOut: true })).status).toBe(403)
     expect((await read(payload)).source.notes).toBe('Edited')
 
-    const { docs } = await payload.find({ collection: 'users' })
     await expect(
       payload.find({
         collection: 'integrations-documentation',
         overrideAccess: false,
-        user: docs[0] ? { ...docs[0], collection: 'users' } : null,
+        user: jane,
       }),
     ).rejects.toThrow('You are not allowed to perform this action.')
   })
