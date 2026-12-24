@@ -177,6 +177,7 @@ export const SecretField: ComponentType<SecretFieldProps> = ({
           <Documentation
             documentation={documentation}
             label={typeof field.label === 'string' ? field.label : field.name}
+            path={path}
             variable={variable}
           />
         )}

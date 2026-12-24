@@ -80,6 +80,13 @@ Unknown keys are rejected in the plugin options, in each integration, in each fi
 - `variable` is the name the service's documentation uses, such as `STRIPE_SECRET_KEY`. The admin shows it in small monospace text next to the label, which stays the main text. Display only: never derived from the keys, and never read from the environment. Without it, only the label shows.
 - `documentation` tells editors how to get a value. Services change these steps, and nobody maintains the config after a site is handed over, so the service's own page (`url`) is the main source and the developer's `notes` always carry their date. No warning appears when notes get old. A field that has `documentation` shows a "How to acquire" link under the box, which opens a `<dialog>`: the "Official instructions" link with its host name, the notes, then "Written on December 23, 2026. The company may have changed these steps since. If they don't match, follow the official instructions." Without `url` the last part is "These steps may have changed since. If they don't match, ask the people who run this site." The dialog is titled with the label and `variable`. A field without `documentation` has no link. The pop-up opens at the top, with focus on its title. Opening the notes keeps what was typed in the field.
   - `notes` are rendered to HTML on the server with `marked` (runtime dependency, no dependencies of its own, not sent to the browser). When the text starts with a blank line, as in a template literal, the indentation its lines share is removed first. Headings start at `h3`, under the pop-up's `h2`. Raw HTML is shown as text. Links open in a new tab; a link that is not `http`, `https`, `mailto` or relative becomes plain text.
+- Instructions changed on the site. The developer is responsible only for the first version of the instructions; the people who run the site can mark or replace them in the pop-up.
+  - "Mark as out of date" stores who and when. The pop-up shows it, and "Marked as out of date" stands next to the link. No message is sent. A mark belongs to one text (a hash of notes, link and `writtenOn`), so it ends when the text is edited or the developer changes it, and is back when that same text is restored. "Remove the mark" deletes it.
+  - "Edit instructions" opens the steps as Markdown and the link. Saving stores a copy that replaces the developer's, with "Edited on this site by <name> on <date>. The developer of the site wrote only the original." Line breaks are kept. At least one of the two is needed; the link must be `http` or `https`; at most 5,000 characters. Images are shown as links, because an image would tell its host who opens the pop-up. Closing the pop-up while editing keeps the text.
+  - "Show the original" shows the developer's current text, and "Restore the original" deletes the edited copy after a confirmation. A later change in the config does not replace an edited copy.
+  - Who: the global's own `access.read` to see, `access.read` and `access.update` to change. The name is the user's `useAsTitle` field, email or username, stored as text, and shown only to people who can change the instructions.
+  - Every change names the version it was based on. If the text has changed since, it is refused with status 409.
+  - Endpoints on the global: `GET` and `POST /api/globals/<slug>/documentation`. The browser loads all states with one request.
 - No environment-variable fallback.
 - `disabled: true`: the global, fields, hooks and import-map entry stay registered (so values are still encrypted on save); `get` and `require` throw.
 
@@ -105,6 +112,7 @@ Config (thrown at startup):
 - `[@dsfiguer/payload-integration-manager] integrations.<slug>.fields.<field>: database name "<name>" is longer than 63 characters. Use a shorter slug or field name.`
 - `[@dsfiguer/payload-integration-manager] slug: invalid. Use lowercase letters, digits and hyphens, starting with a letter.`
 - `[@dsfiguer/payload-integration-manager] slug: a global named "<slug>" already exists. Choose another slug.`
+- `[@dsfiguer/payload-integration-manager] slug: the plugin stores edited instructions in a collection named "<slug>-documentation", which already exists. Choose another slug.`
 - `[@dsfiguer/payload-integration-manager] cacheSeconds: received <value>. Pass a whole number of seconds, 0 to turn the cache off.`
 - `[@dsfiguer/payload-integration-manager] integrationManager: registered more than once. Add it to plugins once.`
 
@@ -123,7 +131,7 @@ Runtime:
 
 ## 6. Schema
 
-One global, and one collection with versions when `customCode` is set. `HAS_DATABASE` on.
+One global; one hidden collection, `<slug>-documentation`, closed to REST and left out of GraphQL, with one row per field whose instructions were marked or edited; and one collection with versions when `customCode` is set. `HAS_DATABASE` on.
 
 ## 7. Admin UI
 
@@ -137,7 +145,9 @@ None.
 
 - Environment-variable fallback.
 - Test-connection buttons.
-- Audit log.
+- Audit log, and older versions of edited instructions.
+- Sending the developer a message when instructions are marked.
+- Adding instructions on the site to a field that has none in the config.
 - Revealing a secret in the admin.
 - Key rotation (the ciphertext format keeps a key id so it can be added later).
 - Per-tenant or per-locale credentials.

@@ -131,3 +131,79 @@
   height: auto;
   max-width: 100%;
 }
+
+.mark {
+  color: var(--theme-warning-650, var(--theme-warning-500));
+  font-size: 0.875rem;
+}
+
+.report {
+  background: var(--theme-warning-50);
+  border: 1px solid var(--theme-warning-250, var(--theme-warning-500));
+  border-radius: var(--style-radius-s);
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0 0 var(--base);
+  overflow-wrap: anywhere;
+  padding: calc(var(--base) / 2) calc(var(--base) * 0.75);
+}
+
+.about {
+  color: var(--theme-elevation-600);
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0 0 var(--base);
+}
+
+.problem {
+  color: var(--theme-error-500);
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0 0 var(--base);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--base) / 2);
+}
+
+.editor label {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: calc(var(--base) / 4);
+}
+
+.input {
+  background: var(--theme-input-bg);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  box-sizing: border-box;
+  color: var(--theme-elevation-800);
+  display: block;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  margin-bottom: var(--base);
+  padding: calc(var(--base) * 0.4) calc(var(--base) * 0.75);
+  resize: vertical;
+  width: 100%;
+}
+
+.input:focus {
+  border-color: var(--theme-elevation-400);
+  outline: 0;
+}
+
+.hint {
+  color: var(--theme-elevation-600);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: calc(var(--base) * -0.75) 0 var(--base);
+}
+
+.loading {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: var(--base);
+}

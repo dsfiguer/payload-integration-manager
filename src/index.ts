@@ -5,6 +5,11 @@ import { encryptSecret, secretLocation } from './crypto.js'
 import { buildCustomCodeCollection } from './customCode/collection.js'
 import { renderDocumentation } from './documentation.js'
 import {
+  buildDocumentationCollection,
+  documentationCollectionSlug,
+  documentationEndpoints,
+} from './documentationEdits.js'
+import {
   optionError,
   resolveOptions,
   type IntegrationManagerOptions,
@@ -108,6 +113,7 @@ const buildGlobal = (options: ResolvedIntegrationManagerOptions): GlobalConfig =
     access: options.access,
     admin: { group: options.adminGroup },
     custom: { [stateKey]: state },
+    endpoints: documentationEndpoints(options.slug, options.definitions),
     fields: [{ type: 'tabs', tabs: buildTabs(options) }],
     hooks: {
       afterChange: [
@@ -151,16 +157,25 @@ export const integrationManager =
       )
     }
 
+    const documentationSlug = documentationCollectionSlug(options.slug)
+    if (
+      customCode?.slug === documentationSlug ||
+      config.collections?.some(({ slug }) => slug === documentationSlug)
+    ) {
+      throw optionError(
+        'slug',
+        `the plugin stores edited instructions in a collection named "${documentationSlug}", which already exists`,
+        'Choose another slug.',
+      )
+    }
+
     return {
       ...config,
-      ...(customCode
-        ? {
-            collections: [
-              ...(config.collections ?? []),
-              buildCustomCodeCollection(customCode, options),
-            ],
-          }
-        : {}),
+      collections: [
+        ...(config.collections ?? []),
+        ...(customCode ? [buildCustomCodeCollection(customCode, options)] : []),
+        buildDocumentationCollection(options.slug),
+      ],
       admin: {
         ...config.admin,
         dependencies: {

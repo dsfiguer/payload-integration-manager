@@ -226,6 +226,22 @@ The notes are Markdown. Links open in a new tab, and raw HTML is shown as text. 
 
 Everyone who can open the page can read the notes, so do not put a secret in them.
 
+### Let people on the site correct the instructions
+
+![Instructions marked as out of date, with the buttons to edit them or remove the mark](https://raw.githubusercontent.com/dsfiguer/payload-integration-manager/main/docs/documentation-marked.jpg)
+
+You write the instructions once. After that, the people who run the site can keep them right without you. In the pop-up, everyone who can save the page can:
+
+- Choose "Mark as out of date". A note with their name and the date appears in the pop-up, and "Marked as out of date" next to the link. The mark goes away when someone edits the instructions, when you change them in the config, or when someone chooses "Remove the mark". Nobody is sent a message.
+- Choose "Edit instructions" to change the steps and the link. The pop-up then shows their version, with the name of the last editor and the date, and says that the developer wrote only the original.
+- Choose "Show the original" in an edited version to read yours, and "Restore the original" to go back to it. That deletes the edited version.
+
+An edited version stays when you change `documentation` in the config. Your new text is then what "Show the original" shows.
+
+There is nothing to turn on. A field without `documentation` has no pop-up, so it has nothing to edit. Someone who can open the page but not save it sees the marks and the edited versions, without the buttons and the names.
+
+Changes are stored in a hidden collection named after the `slug` option, `integrations-documentation` by default. On a production SQL database, create and run a migration after you add or update the plugin.
+
 ### Show the variable name from a service's documentation
 
 Setup guides often call a key `MAILCHIMP_API_KEY`, while the admin shows a label such as "API key". Set `variable` on a field to show both. From `dev/integrations.ts`:
@@ -405,6 +421,30 @@ The value was saved under another `PAYLOAD_SECRET`. Set the old secret back, or 
 ```
 
 The value no longer matches the place it was saved to. This happens when you rename the `slug` option, an integration key or a field name, or when the database row was edited by hand. Undo the rename, or enter the value again on the page.
+
+### The documentation collection already exists
+
+```
+[@dsfiguer/payload-integration-manager] slug: the plugin stores edited instructions in a collection named "integrations-documentation", which already exists. Choose another slug.
+```
+
+One of your collections has the name the plugin uses for edited instructions. Rename your collection. If you change the `slug` option instead, saved values can no longer be read.
+
+### The pop-up could not check for changes
+
+```
+Could not check whether someone on this site changed these instructions.
+```
+
+The pop-up shows your original instructions, because the request for edited ones failed. Reload the page. If the message stays, look in the server log; on a SQL database, a missing migration for the `integrations-documentation` collection is a likely cause.
+
+### Someone else changed the instructions
+
+```
+Someone else changed these instructions in the meantime. Copy your text, choose Cancel, and edit the new version.
+```
+
+Two people edited the same instructions. The first save is kept, and the second is refused so that it does not overwrite it.
 
 ### Missing required values
 

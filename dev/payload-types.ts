@@ -71,6 +71,7 @@ export interface Config {
     pages: Page;
     media: Media;
     'custom-code': CustomCode;
+    'integrations-documentation': IntegrationsDocumentation;
     'payload-kv': PayloadKv;
     users: User;
     'payload-locked-documents': PayloadLockedDocument;
@@ -83,6 +84,7 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'custom-code': CustomCodeSelect<false> | CustomCodeSelect<true>;
+    'integrations-documentation': IntegrationsDocumentationSelect<false> | IntegrationsDocumentationSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -195,6 +197,23 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations-documentation".
+ */
+export interface IntegrationsDocumentation {
+  id: number;
+  field: string;
+  notes?: string | null;
+  url?: string | null;
+  editedBy?: string | null;
+  editedAt?: string | null;
+  reportedBy?: string | null;
+  reportedAt?: string | null;
+  reportedVersion?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -258,6 +277,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'custom-code';
         value: number | CustomCode;
+      } | null)
+    | ({
+        relationTo: 'integrations-documentation';
+        value: number | IntegrationsDocumentation;
       } | null)
     | ({
         relationTo: 'users';
@@ -364,6 +387,22 @@ export interface CustomCodeSelect<T extends boolean = true> {
   enabled?: T;
   placement?: T;
   code?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations-documentation_select".
+ */
+export interface IntegrationsDocumentationSelect<T extends boolean = true> {
+  field?: T;
+  notes?: T;
+  url?: T;
+  editedBy?: T;
+  editedAt?: T;
+  reportedBy?: T;
+  reportedAt?: T;
+  reportedVersion?: T;
   updatedAt?: T;
   createdAt?: T;
 }

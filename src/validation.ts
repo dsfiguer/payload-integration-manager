@@ -43,6 +43,10 @@ export const rejectUnknownKeys = (
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+export const isWebAddress = (value: unknown): value is string =>
+  // `URL` accepts `https:docs.stripe.com`, which a browser reads as a page of the site itself.
+  typeof value === 'string' && /^https?:\/\//i.test(value) && URL.canParse(value)
+
 export const kindOf = (value: unknown): string => {
   if (value === null) {
     return 'null'

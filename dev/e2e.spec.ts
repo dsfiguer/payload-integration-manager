@@ -167,6 +167,66 @@ test.describe('SecretField', () => {
     )
     await expect(popUp).not.toContainText('fficial instructions')
   })
+
+  test('marks, edits, shows the original and restores it, without saving the page', async ({
+    page,
+  }) => {
+    const pageSaves: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().split('?')[0]?.endsWith('/globals/integrations')) {
+        pageSaves.push(request.url())
+      }
+    })
+    await openStripe(page)
+    const row = stripeRow(page, 'webhookSecret')
+    const openButton = row.getByRole('button', { name: 'How to acquire: Webhook secret' })
+    const popUp = page.getByRole('dialog')
+    const mark = row.getByText('Marked as out of date', { exact: true }).first()
+    const press = (name: string) => popUp.getByRole('button', { name, exact: true }).click()
+
+    await openButton.click()
+    await press('Mark as out of date')
+    await expect(popUp).toContainText(`Marked as out of date by ${devUser.email} on `)
+    await press('Close')
+    await expect(mark).toBeVisible()
+
+    await openButton.click()
+    await press('Edit instructions')
+    await popUp.getByLabel('Steps').fill('1. Open **Webhooks**.\n2. Choose Reveal.')
+    // Closing by accident keeps the text.
+    await page.keyboard.press('Escape')
+    await expect(popUp).toBeHidden()
+    await openButton.click()
+    await expect(popUp.getByLabel('Steps')).toHaveValue('1. Open **Webhooks**.\n2. Choose Reveal.')
+    const link = popUp.getByLabel('Link to the official instructions')
+    await link.fill('https://docs.stripe.com/webhooks/signature')
+    await link.press('Enter')
+    await expect(popUp.getByRole('listitem')).toHaveText(['Open Webhooks.', 'Choose Reveal.'])
+    await expect(popUp).toContainText(`Edited on this site by ${devUser.email} on `)
+    await press('Close')
+    await expect(mark).toBeHidden()
+
+    // The fields of a tab are unmounted when another tab opens.
+    await page.getByRole('button', { name: 'Mailchimp', exact: true }).click()
+    await page.getByRole('button', { name: 'Stripe', exact: true }).click()
+    await openButton.click()
+    await expect(popUp.getByRole('listitem')).toHaveCount(2)
+
+    await press('Show the original')
+    const official = popUp.getByRole('link', { name: 'Official instructions' })
+    await expect(official).toHaveAttribute('href', 'https://docs.stripe.com/webhooks')
+    await press('Restore the original')
+    await press('Delete the edited ones')
+    // The original was marked, so the mark is back with it.
+    await expect(popUp).toContainText('Marked as out of date')
+    await expect(popUp.getByRole('listitem')).toHaveCount(0)
+    await press('Remove the mark')
+    await expect(popUp).not.toContainText('Marked as out of date')
+    await page.reload()
+    await expect(openButton).toBeVisible()
+    await expect(mark).toBeHidden()
+    expect(pageSaves).toEqual([])
+  })
 })
 
 declare global {

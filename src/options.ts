@@ -12,6 +12,7 @@ import {
 } from './types.js'
 import {
   isPlainObject,
+  isWebAddress,
   kindOf,
   optionError,
   rejectUnknownKeys,
@@ -117,10 +118,6 @@ const invalidName = (path: string, what: 'name' | 'slug'): Error =>
     `invalid ${what}`,
     'Use camelCase letters and digits, starting with a letter, at most 32 characters.',
   )
-
-const isWebAddress = (value: unknown): value is string =>
-  // `URL` accepts `https:docs.stripe.com`, which a browser reads as a page of the site itself.
-  typeof value === 'string' && /^https?:\/\//i.test(value) && URL.canParse(value)
 
 const isCalendarDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
