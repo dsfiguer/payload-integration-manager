@@ -95,7 +95,7 @@ const MAX_NAME_LENGTH = 32
 const MAX_DATABASE_NAME_LENGTH = 63
 const camelCaseName = /^[a-z][a-zA-Z0-9]*$/
 const variableName = /^[A-Za-z_][A-Za-z0-9_]*$/
-const fieldKeys = ['label', 'description', 'required', 'variable']
+const fieldKeys = ['label', 'description', 'documentation', 'required', 'variable']
 const integrationKeys = ['label', 'description', 'fields']
 const accessNames = ['read', 'update'] as const
 const payloadGlobalFieldNames = ['id', 'createdAt', 'updatedAt', 'globalType']
@@ -122,11 +122,11 @@ const validateField = (path: string, field: unknown): void => {
     throw optionError(
       path,
       `expected an object, received ${kindOf(field)}`,
-      'Pass { label?, description?, required?, variable? }.',
+      'Pass { label?, description?, documentation?, required?, variable? }.',
     )
   }
   rejectUnknownKeys(path, field, fieldKeys)
-  const { description, label, required, variable } = field
+  const { description, documentation, label, required, variable } = field
   if (label !== undefined && !isNonEmptyString(label)) {
     throw optionError(
       `${path}.label`,
@@ -139,6 +139,13 @@ const validateField = (path: string, field: unknown): void => {
       `${path}.description`,
       `expected a string, received ${kindOf(description)}`,
       'Pass the help text.',
+    )
+  }
+  if (documentation !== undefined && !isNonEmptyString(documentation)) {
+    throw optionError(
+      `${path}.documentation`,
+      `expected a non-empty string, received ${kindOf(documentation)}`,
+      'Pass the notes as Markdown.',
     )
   }
   if (required !== undefined && typeof required !== 'boolean') {

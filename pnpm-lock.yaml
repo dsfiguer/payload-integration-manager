@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      marked:
+        specifier: ^18.4.4
+        version: 18.4.4
       parse5:
         specifier: ^8.0.0
         version: 8.0.0
@@ -3447,6 +3450,11 @@ packages:
   marked@14.0.0:
     resolution: {integrity: sha512-uIj4+faQ+MgHgwUW1l2PsPglZLOLOT1uErt06dAPtx2kjteLAkbsd/0FiYg/MGS+i7ZKLb7w2WClxHkzOOuryQ==}
     engines: {node: '>= 18'}
+    hasBin: true
+
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
+    engines: {node: '>= 20'}
     hasBin: true
 
   marked@9.1.6:
@@ -7596,6 +7604,8 @@ snapshots:
       supports-hyperlinks: 3.2.0
 
   marked@14.0.0: {}
+
+  marked@18.4.4: {}
 
   marked@9.1.6: {}
 

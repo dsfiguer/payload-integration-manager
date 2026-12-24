@@ -3,6 +3,12 @@ import type { Payload } from 'payload'
 export type FieldDeclaration = {
   /** Text shown under the field. */
   description?: string
+  /**
+   * Markdown notes on how to get the value. Adds a "How to get this" link under the field that opens
+   * them in a pop-up. In a template literal, start the notes on a new line, so that their
+   * indentation is removed. Raw HTML is shown as text. Default: none, no link.
+   */
+  documentation?: string
   /** Label in the admin. Defaults to the field key, title-cased. */
   label?: string
   /** Not enforced on save. `require()` throws when a required field has no value. */

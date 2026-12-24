@@ -13,12 +13,17 @@ import type { ComponentType, KeyboardEvent, ReactElement } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SECRET_MASK } from '../constants.js'
+import { Documentation } from './Documentation.js'
 
 import styles from './SecretField.module.css'
 
-export type SecretFieldProps = TextFieldClientProps & { variable?: string }
+export type SecretFieldProps = TextFieldClientProps & {
+  documentationHtml?: string
+  variable?: string
+}
 
 export const SecretField: ComponentType<SecretFieldProps> = ({
+  documentationHtml,
   field,
   path,
   readOnly,
@@ -166,11 +171,20 @@ export const SecretField: ComponentType<SecretFieldProps> = ({
           </Button>
         )}
       </div>
-      {isEditing && wasSet ? (
-        <button className={styles.remove} onClick={removeValue} type="button">
-          Remove saved value
-        </button>
-      ) : null}
+      <div className={styles.links}>
+        {documentationHtml === undefined ? null : (
+          <Documentation
+            html={documentationHtml}
+            label={typeof field.label === 'string' ? field.label : field.name}
+            variable={variable}
+          />
+        )}
+        {isEditing && wasSet ? (
+          <button className={styles.remove} onClick={removeValue} type="button">
+            Remove saved value
+          </button>
+        ) : null}
+      </div>
       <FieldDescription description={field.admin?.description} path={path} />
     </div>
   )

@@ -45,7 +45,17 @@ describe('option validation', () => {
       [
         'unknown key in a field',
         () => apply({ integrations: declare({ stripe: { fields: { secretKey: { requierd: true } } } }) }),
-        `${prefix} integrations.stripe.fields.secretKey.requierd: unknown key. Did you mean "required"? Valid keys: label, description, required, variable.`,
+        `${prefix} integrations.stripe.fields.secretKey.requierd: unknown key. Did you mean "required"? Valid keys: label, description, documentation, required, variable.`,
+      ],
+      [
+        'empty documentation',
+        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { documentation: ' ' } } } }) }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation: expected a non-empty string, received string. Pass the notes as Markdown.`,
+      ],
+      [
+        'documentation that is not a string',
+        () => apply({ integrations: declare({ stripe: { fields: { secretKey: { documentation: {} } } } }) }),
+        `${prefix} integrations.stripe.fields.secretKey.documentation: expected a non-empty string, received object. Pass the notes as Markdown.`,
       ],
       [
         'invalid variable name, without repeating what may be a secret',

@@ -96,8 +96,9 @@ test.describe('SecretField', () => {
     await openStripe(page)
     const row = secretKeyRow(page)
     await expect(row.getByText('Secret key', { exact: true })).toBeVisible()
-    await expect(row.locator('code')).toHaveText('STRIPE_SECRET_KEY')
-    await expect(row.locator('code')).toBeVisible()
+    // The pop-up with the notes has code too, and is hidden here.
+    const visibleCode = row.locator('code').filter({ visible: true })
+    await expect(visibleCode).toHaveText('STRIPE_SECRET_KEY')
     await expect(page.locator('#field-stripe__secretKey')).toHaveAccessibleDescription('STRIPE_SECRET_KEY')
     await row.getByRole('button', { name: 'Edit' }).click()
     await expect(row.locator('input[type="password"]')).toHaveAccessibleDescription('STRIPE_SECRET_KEY')
@@ -105,6 +106,40 @@ test.describe('SecretField', () => {
     const rowWithoutVariable = stripeRow(page, 'accountId')
     await expect(rowWithoutVariable.getByText('Account ID', { exact: true })).toBeVisible()
     await expect(rowWithoutVariable.locator('code')).toHaveCount(0)
+  })
+
+  test('opens the notes of a field that has them, at the top, and keeps a half-typed value', async ({
+    page,
+  }) => {
+    // Short enough for the notes to scroll.
+    await page.setViewportSize({ width: 1280, height: 250 })
+    await openStripe(page)
+    await expect(page.getByRole('button', { name: /^How to get this/ })).toHaveCount(1)
+    const row = secretKeyRow(page)
+    await row.getByRole('button', { name: 'Edit' }).click()
+    const input = row.locator('input[type="password"]')
+    await input.fill('half-typed')
+
+    const openButton = row.getByRole('button', { name: 'How to get this: Secret key' })
+    await openButton.click()
+    const notes = page.getByRole('dialog', { name: 'Secret key STRIPE_SECRET_KEY' })
+    await expect(notes.getByRole('listitem')).toHaveCount(3)
+    await expect(notes.getByRole('link', { name: 'API keys' })).toHaveAttribute(
+      'href',
+      'https://dashboard.stripe.com/apikeys',
+    )
+    // Focus on the first link or on Close would scroll longer notes down to it.
+    await expect(notes.getByRole('heading', { name: /^Secret key/ })).toBeFocused()
+    const scroll = await notes.evaluate((dialog) => ({
+      canScroll: dialog.scrollHeight > dialog.clientHeight,
+      top: dialog.scrollTop,
+    }))
+    expect(scroll).toEqual({ canScroll: true, top: 0 })
+
+    await page.keyboard.press('Escape')
+    await expect(notes).toBeHidden()
+    await expect(openButton).toBeFocused()
+    await expect(input).toHaveValue('half-typed')
   })
 })
 

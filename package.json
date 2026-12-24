@@ -32,6 +32,9 @@
       "default": "./src/exports/rsc.ts"
     }
   },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "publishConfig": {
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
@@ -111,6 +114,7 @@
     }
   },
   "dependencies": {
+    "marked": "^18.4.4",
     "parse5": "^8.0.0"
   }
 }

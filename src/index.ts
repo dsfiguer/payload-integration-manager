@@ -3,6 +3,7 @@ import { APIError, type Config, type Field, type GlobalConfig, type Tab } from '
 import { PACKAGE_NAME, SECRET_FIELD_COMPONENT_PATH, SECRET_MASK } from './constants.js'
 import { encryptSecret, secretLocation } from './crypto.js'
 import { buildCustomCodeCollection } from './customCode/collection.js'
+import { renderDocumentation } from './documentation.js'
 import {
   optionError,
   resolveOptions,
@@ -39,13 +40,16 @@ const secretField = (location: string, name: string, declaration: FieldDeclarati
   type: 'text',
   admin: {
     components: {
-      Field:
-        declaration.variable === undefined
-          ? SECRET_FIELD_COMPONENT_PATH
-          : {
-              clientProps: { variable: declaration.variable },
-              path: SECRET_FIELD_COMPONENT_PATH,
-            },
+      Field: {
+        clientProps: {
+          documentationHtml:
+            declaration.documentation === undefined
+              ? undefined
+              : renderDocumentation(declaration.documentation),
+          variable: declaration.variable,
+        },
+        path: SECRET_FIELD_COMPONENT_PATH,
+      },
     },
     ...(declaration.description === undefined ? {} : { description: declaration.description }),
   },
