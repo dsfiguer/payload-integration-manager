@@ -135,7 +135,9 @@ One global; one hidden collection, `<slug>-documentation`, closed to REST and le
 
 ## 7. Admin UI
 
-One client component, `SecretField`, at `@dsfiguer/payload-integration-manager/client#SecretField`. `HAS_ADMIN_UI` on.
+Two client components at `@dsfiguer/payload-integration-manager/client`: `SecretField`, and `HideLanguageMenu` on the Custom code list and edit pages. `HAS_ADMIN_UI` on.
+
+The settings page and the Custom code pages hide Payload's content language menu, because nothing on them is translated.
 
 ## 8. Outside services
 

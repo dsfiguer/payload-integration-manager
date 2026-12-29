@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { select as validateSelect } from 'payload/shared'
 
+import { HIDE_LANGUAGE_MENU_COMPONENT_PATH } from '../constants.js'
 import { stateKey } from '../runtime.js'
 import { canBeClosed, findHeadProblem } from './html.js'
 import type { CustomCodeState } from './load.js'
@@ -35,6 +36,10 @@ export const buildCustomCodeCollection = (
       update: access.manage,
     },
     admin: {
+      components: {
+        beforeList: [HIDE_LANGUAGE_MENU_COMPONENT_PATH],
+        edit: { beforeDocumentControls: [HIDE_LANGUAGE_MENU_COMPONENT_PATH] },
+      },
       defaultColumns: ['name', 'placement', 'enabled'],
       group: adminGroup,
       useAsTitle: 'name',

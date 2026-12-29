@@ -56,6 +56,7 @@ export default buildConfig({
   db: databaseAdapter(),
   editor: lexicalEditor(),
   email: process.env.PPW_MAILPIT === '1' ? mailpitAdapter() : testEmailAdapter,
+  localization: { defaultLocale: 'en', locales: ['en', 'es'] },
   onInit: async (payload) => {
     await seed(payload)
   },

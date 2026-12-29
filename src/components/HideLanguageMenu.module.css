@@ -1,0 +1,5 @@
+/* Nothing here is translated, so Payload's content language menu would do nothing. The menu is outside this page's content, hence :has(). */
+body:has(.marker) :global(.app-header__localizer),
+body:has(.marker) :global(.app-header__localizer-spacing) {
+  display: none;
+}

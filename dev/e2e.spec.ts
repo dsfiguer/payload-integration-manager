@@ -371,3 +371,24 @@ test.describe('Custom code on the site', () => {
     await expect(page.locator('#cc-added')).toHaveText('added')
   })
 })
+
+test('hides the content language menu on its own pages, where nothing is translated', async ({
+  page,
+}) => {
+  const languageMenu = page.locator('.app-header__localizer')
+  await login(page)
+  await page.goto('/admin/collections/pages')
+  await expect(languageMenu).toBeVisible()
+
+  await openStripe(page)
+  await expect(secretKeyRow(page)).toBeVisible()
+  await expect(languageMenu).toBeHidden()
+
+  await page.goto('/admin/collections/custom-code')
+  await expect(page.getByRole('heading', { name: 'Custom code' })).toBeVisible()
+  await expect(languageMenu).toBeHidden()
+
+  await page.goto('/admin/collections/custom-code/create')
+  await expect(page.locator('#field-name')).toBeVisible()
+  await expect(languageMenu).toBeHidden()
+})
